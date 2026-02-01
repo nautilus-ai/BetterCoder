@@ -548,11 +548,113 @@ Cmd/Ctrl + Shift + P → "Developer: Reload Window"
 
 ---
 
+## 🔄 Optional: Automatic Re-Indexing with Git Hooks
+
+Keep your code index synchronized with commits automatically.
+
+### How It Works
+
+When you commit changes in Cursor (or via command line), a post-commit hook triggers incremental re-indexing in the background. This ensures Cursor's AI always works with up-to-date code intelligence.
+
+### Installation
+
+**Option 1: Global (All Repositories)**
+
+```bash
+cd /path/to/BetterCoder
+./scripts/install-git-hooks.sh
+# Choose option 3 for global installation
+```
+
+**Option 2: Specific Repository**
+
+```bash
+cd /path/to/BetterCoder
+./scripts/install-git-hooks.sh
+# Choose option 1 or 2 for specific repositories
+```
+
+### Configuration
+
+Add to your shell profile (`~/.bashrc` or `~/.zshrc`):
+
+```bash
+# Enable auto-indexing (default: true)
+export BETTERCODER_AUTO_INDEX=true
+
+# Disable for specific commits if needed
+BETTERCODER_AUTO_INDEX=false git commit -m "Skip indexing"
+```
+
+### Benefits for Cursor
+
+- **Always Current** - Code intelligence stays synced with your latest commits
+- **No Manual Steps** - Indexing happens automatically in the background
+- **Fast Commits** - Hook adds <100ms, actual indexing runs async
+- **Smart Updates** - Only changed files are re-indexed
+
+### Workflow Example
+
+```bash
+# Edit code in Cursor
+# Make changes to src/auth.js
+
+# Commit via Cursor's git integration or terminal
+git commit -m "Add password reset feature"
+# [BetterCoder] Re-index triggered for commit 7a3f2c1
+
+# Continue using Cursor - index updates in background
+# Within seconds, your changes are searchable:
+@code-intelligence context.search "password reset"
+# Returns the newly added code!
+```
+
+### Verification
+
+Check that indexing is working:
+
+```bash
+# After committing, check server logs
+# Should show:
+# "Processing trigger file"
+# "Incremental indexing completed: files_updated=2, symbols_updated=8"
+
+# Or check Cursor chat
+@code-intelligence diagnostics.repo_stats
+# Should show updated last_indexed_commit matching your latest commit
+```
+
+### Troubleshooting
+
+**Hook not executing?**
+```bash
+# Verify installation
+ls -la /path/to/repo/.git/hooks/post-commit
+
+# Make executable if needed
+chmod +x /path/to/repo/.git/hooks/post-commit
+```
+
+**Index not updating?**
+```bash
+# Ensure BetterCoder server is running
+@code-intelligence diagnostics.health
+
+# Check trigger directory
+ls ~/.bettercoder/triggers/
+# Files should appear briefly and then be processed
+```
+
+For complete documentation, see [Git Hooks Guide](GIT_HOOKS.md).
+
+---
+
 ## 📚 Additional Resources
 
 - [API Reference](API.md) - All available tools
 - [Examples](EXAMPLES.md) - Detailed workflows
 - [Troubleshooting](DEVELOPMENT.md#troubleshooting)
+- [Git Hooks Guide](GIT_HOOKS.md) - Automatic re-indexing setup
 
 ---
 

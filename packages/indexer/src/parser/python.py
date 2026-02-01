@@ -303,3 +303,45 @@ class PythonParser(TreeSitterParser):
                         ))
 
         return imports
+
+    def find_references(self, source_code: str) -> List[str]:
+        """Find all identifier references in Python code"""
+        tree = self.parse(source_code)
+        source_bytes = bytes(source_code, "utf8")
+        references = set()
+
+        # Query to find all identifiers that are usages
+        # We try to exclude definitions where possible
+        query_string = """
+        (identifier) @ref
+        (attribute attribute: (identifier) @ref)
+        (call function: (identifier) @ref)
+        """
+        
+        # Keywords to exclude
+        keywords = {
+            "self", "cls", "None", "True", "False", "print", "len", "str", "int", "float", 
+            "list", "dict", "set", "tuple", "range", "enumerate", "zip", "isinstance", 
+            "super", "map", "filter", "any", "all", "sum", "min", "max"
+        }
+
+        for node, capture_name in self.query(tree, query_string):
+            # Check if this identifier is part of a definition (which we want to skip)
+            parent = node.parent
+            if parent:
+                # Skip function/class definitions
+                if parent.type in ("function_definition", "class_definition") and parent.child_by_field_name("name") == node:
+                    continue
+                # Skip parameter definitions associated with function definition
+                if parent.type == "parameter" or parent.parent.type == "parameters":
+                    continue
+                # Skip assignments (left side)
+                if parent.type == "assignment" and parent.child_by_field_name("left") == node:
+                    continue
+
+            name = self.get_node_text(node, source_bytes)
+            
+            if name not in keywords:
+                references.add(name)
+
+        return list(references)

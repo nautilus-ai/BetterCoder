@@ -291,3 +291,45 @@ class JavaParser(TreeSitterParser):
             ))
 
         return imports
+
+    def find_references(self, source_code: str) -> List[str]:
+        """Find all identifier references in Java code"""
+        tree = self.parse(source_code)
+        source_bytes = bytes(source_code, "utf8")
+        references = set()
+
+        # Query to find all identifiers that are usages
+        query_string = """
+        (identifier) @ref
+        (type_identifier) @ref
+        """
+        
+        # Java keywords and primitive types to exclude
+        keywords = {
+            "boolean", "byte", "char", "short", "int", "long", "float", "double", 
+            "void", "var", "true", "false", "null", "this", "super", "class", 
+            "interface", "enum", "extends", "implements", "new", "return", "if", 
+            "else", "for", "while", "do", "switch", "case", "break", "continue", 
+            "try", "catch", "finally", "throw", "throws", "public", "protected", 
+            "private", "static", "final", "abstract", "synchronized", "volatile", 
+            "transient", "native", "package", "import"
+        }
+
+        for node, capture_name in self.query(tree, query_string):
+            # Check if this identifier is part of a definition
+            parent = node.parent
+            if parent:
+                # Skip class/method/field declarations
+                if parent.type in ("class_declaration", "interface_declaration", "enum_declaration", 
+                                 "method_declaration", "variable_declarator") and parent.child_by_field_name("name") == node:
+                    continue
+                # Skip package and import declarations
+                if parent.type in ("package_declaration", "import_declaration"):
+                    continue
+
+            name = self.get_node_text(node, source_bytes)
+            
+            if name not in keywords:
+                references.add(name)
+
+        return list(references)

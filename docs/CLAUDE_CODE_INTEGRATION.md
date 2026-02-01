@@ -487,11 +487,106 @@ cp ~/.claude/config.json ~/.claude/config.json.backup
 
 ---
 
+## 🔄 Optional: Automatic Re-Indexing with Git Hooks
+
+BetterCoder can automatically keep your code index up-to-date by integrating with git hooks.
+
+### How It Works
+
+When you commit changes, a post-commit hook triggers incremental re-indexing in the background. This ensures Claude Code always works with the latest code without manual intervention.
+
+### Installation
+
+**Option 1: Global (All Repositories)**
+
+```bash
+cd /path/to/BetterCoder
+./scripts/install-git-hooks.sh
+# Choose option 3 for global installation
+```
+
+This installs the hook for all git repositories on your machine.
+
+**Option 2: Specific Repository**
+
+```bash
+cd /path/to/BetterCoder
+./scripts/install-git-hooks.sh
+# Choose option 1 or 2 for specific repositories
+```
+
+### Configuration
+
+Control auto-indexing behavior with environment variables:
+
+```bash
+# Add to ~/.bashrc or ~/.zshrc
+
+# Enable auto-indexing (default: true)
+export BETTERCODER_AUTO_INDEX=true
+
+# Disable for specific commits
+BETTERCODER_AUTO_INDEX=false git commit -m "Skip indexing"
+```
+
+### What Gets Indexed
+
+- **Changed files** - Only files modified since last commit
+- **Deleted files** - Removed from index automatically
+- **New files** - Added to index if they're in supported languages
+
+### Performance
+
+- Hook execution: <100ms (just creates a trigger file)
+- Actual indexing: Runs in background, doesn't block commits
+- Incremental updates: Only processes changed files
+
+### Verification
+
+After committing, you should see:
+
+```bash
+$ git commit -m "Update auth logic"
+[BetterCoder] Commit detected, triggering incremental re-index...
+[BetterCoder] Re-index triggered for commit 7a3f2c1
+[main 7a3f2c1] Update auth logic
+```
+
+Check the BetterCoder server logs to confirm indexing completed:
+
+```
+Incremental indexing completed: files_updated=3, symbols_updated=12
+```
+
+### Troubleshooting
+
+**Hook not running?**
+```bash
+# Check if installed
+ls -la .git/hooks/post-commit
+
+# Make executable
+chmod +x .git/hooks/post-commit
+```
+
+**Trigger files accumulating?**
+```bash
+# Check trigger directory
+ls ~/.bettercoder/triggers/
+
+# Ensure server is running (it processes these files)
+```
+
+For detailed documentation, see [Git Hooks Guide](GIT_HOOKS.md).
+
+---
+
 ## 📚 Additional Resources
 
 - [API Reference](API.md) - Complete tool documentation
 - [Examples](EXAMPLES.md) - Real-world workflows
 - [Development Guide](DEVELOPMENT.md) - Contributing and customization
+- [Git Hooks Guide](GIT_HOOKS.md) - Automatic re-indexing setup
 
 ---
 

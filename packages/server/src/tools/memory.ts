@@ -32,36 +32,58 @@ async function memoryUpsert(args: Record<string, unknown>, db: DatabaseClient) {
 
   const repoInfo = getRepoInfo(repoPath);
 
-  // Generate embedding for memory content
+  // Generate embedding for memory content and store to FAISS
   let embeddingId: string | null = null;
+  let embedding: number[] | null = null;
+
   try {
     const indexerClient = getIndexerClient();
     const embeddings = await indexerClient.embed([content]);
 
     if (embeddings.length > 0) {
-      // Store embedding in a memory-specific vector store
-      // For now, use memory_id as embedding_id (will be updated after insert)
-      embeddingId = 'pending';
+      embedding = embeddings[0];
+      // Store embedding in database
+      const embeddingIdNum = db.insertEmbedding({
+        repo_id: repoInfo.repo_id,
+        embedding: JSON.stringify(embeddings[0]),
+      });
+      embeddingId = embeddingIdNum.toString();
     }
   } catch (error) {
     // Indexer service not available - continue without embedding
     console.warn('Failed to generate embedding for memory:', error);
   }
 
-  // Store memory in database
+  // Store memory in database (embedding_id not needed - memory_id serves as identifier in FAISS)
   const memoryId = db.insertMemory({
     repo_id: repoInfo.repo_id,
     commit_hash: repoInfo.current_commit || 'dirty',
     session_id: sessionId,
     type,
     content,
-    embedding_id: embeddingId,
+    embedding_id: null, // Not storing embedding in SQLite, only in FAISS
     file_refs: JSON.stringify(fileRefs),
     metadata: JSON.stringify({
       word_count: content.split(/\s+/).length,
-      has_embedding: embeddingId !== null,
+      has_embedding: embedding !== null,
     }),
   });
+
+  // Store embedding to FAISS vector index (memory-specific collection)
+  let faissStored = false;
+  if (embedding) {
+    try {
+      const indexerClient = getIndexerClient();
+      // Use "memory:{repo_id}" as the repo_id to keep memories separate from code chunks
+      const memoryRepoId = `memory:${repoInfo.repo_id}`;
+
+      await indexerClient.storeEmbeddings(memoryRepoId, [memoryId], [embedding]);
+      faissStored = true;
+    } catch (error) {
+      console.warn('Failed to store memory embedding to FAISS:', error);
+      // Continue - memory is still in database, just not in FAISS
+    }
+  }
 
   const result = {
     memory_id: memoryId,
@@ -70,8 +92,8 @@ async function memoryUpsert(args: Record<string, unknown>, db: DatabaseClient) {
     type,
     content_length: content.length,
     file_refs_count: fileRefs.length,
-    has_embedding: embeddingId !== null,
-    message: embeddingId
+    has_embedding: faissStored,
+    message: faissStored
       ? 'Memory stored successfully with embedding'
       : 'Memory stored (embedding generation failed)',
   };
@@ -117,28 +139,50 @@ async function memorySearch(args: Record<string, unknown>, db: DatabaseClient) {
   }
 
   try {
-    // Generate query embedding
+    // Use FAISS vector search for fast semantic search
     const indexerClient = getIndexerClient();
-    const queryEmbeddings = await indexerClient.embed([query]);
-    const queryEmbedding = queryEmbeddings[0];
+    const memoryRepoId = `memory:${repoInfo.repo_id}`;
 
-    // Get embeddings for all memories
-    const memoryTexts = allMemories.map((m) => m.content);
-    const memoryEmbeddings = await indexerClient.embed(memoryTexts);
+    // Search FAISS index (much faster than re-embedding all memories)
+    const vectorResults = await indexerClient.vectorSearch(memoryRepoId, query, limit * 2);
 
-    // Compute similarities
+    if (vectorResults.length === 0) {
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(
+              {
+                repo_id: repoInfo.repo_id,
+                query,
+                found: false,
+                message: 'No memories found matching the query',
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    }
+
+    // Fetch memories from database using the IDs from vector search
+    const memoryIds = vectorResults.map((r) => r.id);
+    const memories = memoryIds
+      .map((id) => allMemories.find((m) => m.memory_id === id))
+      .filter((m) => m !== undefined) as typeof allMemories;
+
+    // Score and adjust for staleness
     type ScoredMemory = {
       memory: typeof allMemories[0];
       similarity: number;
       adjusted_score: number;
     };
 
-    const scoredMemories: ScoredMemory[] = allMemories.map((memory, idx) => {
-      // Cosine similarity (dot product for normalized vectors)
-      const similarity = queryEmbedding.reduce(
-        (sum, val, i) => sum + val * memoryEmbeddings[idx][i],
-        0
-      );
+    const scoredMemories: ScoredMemory[] = memories.map((memory) => {
+      // Get the vector search score
+      const vectorResult = vectorResults.find((r) => r.id === memory.memory_id);
+      const similarity = vectorResult?.score || 0;
 
       // Check staleness
       const staleness = checkMemoryStaleness(

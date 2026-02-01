@@ -86,6 +86,10 @@ class TreeSitterParser:
         """Extract imports from source code. Override in subclasses."""
         raise NotImplementedError("Subclasses must implement extract_imports")
 
+    def find_references(self, source_code: str) -> List[str]:
+        """Find all identifier references in source code. Override in subclasses."""
+        raise NotImplementedError("Subclasses must implement find_references")
+
 
 def get_parser(language: str) -> TreeSitterParser:
     """Factory function to get appropriate parser"""

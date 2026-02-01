@@ -114,7 +114,7 @@ Accuracy: Finds the exact authentication implementation
 - `memory.summarize` - Get rolling summary of project context
 
 #### 🔍 **Context Tools** (3)
-- `context.bootstrap` - Get initial repository overview and structure
+- `context.bootstrap` - Get initial repository overview and structure (auto-indexes in background)
 - `context.search` - Semantic code search across entire codebase
 - `context.related` - Find files related through imports/references
 
@@ -134,6 +134,17 @@ Accuracy: Finds the exact authentication implementation
 - `diagnostics.metrics` - View performance statistics
 - `diagnostics.logs` - Access recent log entries
 - `diagnostics.repo_stats` - Get repository indexing statistics
+
+### 🔄 **Automatic Indexing**
+Keep your code index always up-to-date without manual intervention:
+
+- **Initial Indexing** - Automatically triggered on first `context.bootstrap` call
+- **Git Hook Integration** - Optional post-commit hooks for incremental re-indexing
+- **Background Processing** - Indexing never blocks your commits or workflow
+- **Smart Updates** - Only re-indexes files that actually changed
+- **Zero Configuration** - Works out of the box or install globally for all repos
+
+**Setup:** Run `./scripts/install-git-hooks.sh` and choose local, specific repo, or global installation. See [Git Hooks Documentation](docs/GIT_HOOKS.md) for details.
 
 ---
 

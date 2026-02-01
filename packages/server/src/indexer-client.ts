@@ -129,6 +129,30 @@ export class IndexerClient {
   }
 
   /**
+   * Store embeddings in FAISS vector index
+   */
+  async storeEmbeddings(
+    repo_id: string,
+    chunk_ids: number[],
+    embeddings: number[][]
+  ): Promise<{ chunks_stored: number; total_vectors: number }> {
+    const response = await this.post<{
+      repo_id: string;
+      chunks_stored: number;
+      total_vectors: number;
+      message: string;
+    }>('/store_embeddings', {
+      repo_id,
+      chunk_ids,
+      embeddings,
+    });
+    return {
+      chunks_stored: response.chunks_stored,
+      total_vectors: response.total_vectors,
+    };
+  }
+
+  /**
    * Semantic code search
    */
   async search(repo_id: string, query: string, limit = 10): Promise<SearchResult[]> {
@@ -136,6 +160,22 @@ export class IndexerClient {
       '/search',
       { repo_id, query, limit }
     );
+    return response.results;
+  }
+
+  /**
+   * Pure vector similarity search (returns IDs only, no database joins)
+   */
+  async vectorSearch(
+    repo_id: string,
+    query: string,
+    limit = 10
+  ): Promise<Array<{ id: number; score: number }>> {
+    const response = await this.post<{
+      repo_id: string;
+      query: string;
+      results: Array<{ id: number; score: number }>;
+    }>('/vector_search', { repo_id, query, limit });
     return response.results;
   }
 

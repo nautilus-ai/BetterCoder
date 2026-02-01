@@ -535,19 +535,6 @@ export class DatabaseClient {
     stmt.run(timestamp, file_id);
   }
 
-  getSymbolsByFile(file_id: number): Symbol[] {
-    const stmt = this.db.prepare(`
-      SELECT * FROM symbols WHERE file_id = ?
-    `);
-    return stmt.all(file_id) as Symbol[];
-  }
-
-  getChunksByFile(file_id: number): Chunk[] {
-    const stmt = this.db.prepare(`
-      SELECT * FROM chunks WHERE file_id = ?
-    `);
-    return stmt.all(file_id) as Chunk[];
-  }
 
   deleteSymbol(symbol_id: number): void {
     // Delete edges involving this symbol first
@@ -570,19 +557,29 @@ export class DatabaseClient {
     stmt.run(chunk_id);
   }
 
-  deleteEmbedding(embedding_id: number): void {
+  deleteEmbedding(embedding_id: string | number): void {
     const stmt = this.db.prepare(`
       DELETE FROM embeddings WHERE embedding_id = ?
     `);
     stmt.run(embedding_id);
   }
 
-  deleteEdgesByFile(file_id: number): void {
+
+
+
+  // ========================================================================
+  // EMBEDDINGS
+  // ========================================================================
+
+  insertEmbedding(embedding: { repo_id: string; embedding: string }): number {
     const stmt = this.db.prepare(`
-      DELETE FROM edges WHERE from_file_id = ? OR to_file_id = ?
+      INSERT INTO embeddings (repo_id, embedding)
+      VALUES (?, ?)
     `);
-    stmt.run(file_id, file_id);
+    const info = stmt.run(embedding.repo_id, embedding.embedding);
+    return info.lastInsertRowid as number;
   }
+
 
   deleteFile(file_id: number): void {
     // Delete all related data first
@@ -639,17 +636,12 @@ export class DatabaseClient {
     stmt.run(...values);
   }
 
-  getEdgesByType(repo_id: string, edge_type: string): Edge[] {
-    const stmt = this.db.prepare(`
-      SELECT * FROM edges WHERE repo_id = ? AND edge_type = ?
-    `);
-    return stmt.all(repo_id, edge_type) as Edge[];
-  }
 
-  getFilesByRepoId(repo_id: string): File[] {
+
+  getFilesByRepoId(repo_id: string): FileRecord[] {
     const stmt = this.db.prepare(`
       SELECT * FROM files WHERE repo_id = ?
     `);
-    return stmt.all(repo_id) as File[];
+    return stmt.all(repo_id) as FileRecord[];
   }
 }

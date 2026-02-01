@@ -95,59 +95,76 @@ class GraphBuilder:
 
         return edges
 
-    def build_reference_edges(self, repo_id: str, file_content: str, file_id: int) -> List[Edge]:
+    def build_reference_edges(self, repo_id: str, file_content: str, file_id: int, language: str) -> List[Edge]:
         """
-        Build reference edges by finding symbol usage in code
-
-        This is a simplified version - a full implementation would use
-        Tree-sitter to find all identifier references and match them to symbols.
+        Build reference edges by finding identifier usages in code using Tree-sitter
 
         Args:
             repo_id: Repository identifier
             file_content: Source code content
             file_id: ID of the file
+            language: Programming language (python, java)
 
         Returns:
             List of edges representing symbol references
         """
         edges = []
+        
+        try:
+            from ..parser.tree_sitter import get_parser
+            parser = get_parser(language)
+        except (ValueError, ImportError):
+            # Unsupported language or parser error
+            return []
+
+        # Find all identifier references using AST
+        try:
+            references = parser.find_references(file_content)
+        except Exception as e:
+            # Fallback or log error
+            print(f"Error parsing references: {e}")
+            return []
+            
+        if not references:
+            return []
+
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
 
         try:
-            # Get all symbols in this repo
-            cursor.execute("""
+            # Batch lookup of all referenced names
+            # We want to find symbols defined in the repo that match the referenced names
+            placeholders = ','.join(['?'] * len(set(references)))
+            query = f"""
                 SELECT symbol_id, name, qualified_name, kind, file_id
                 FROM symbols
-                WHERE repo_id = ?
-            """, (repo_id,))
+                WHERE repo_id = ? AND name IN ({placeholders})
+            """
+            
+            # Prepare args: repo_id + unique references
+            unique_refs = list(set(references))
+            args = [repo_id] + unique_refs
+            
+            cursor.execute(query, args)
+            potential_matches = cursor.fetchall()
 
-            symbols = cursor.fetchall()
-
-            # For each symbol, check if it's referenced in this file
-            # (Skip if it's defined in the same file)
-            for symbol_id, name, qualified_name, kind, symbol_file_id in symbols:
+            # Create edges for matches
+            # Note: This can still produce false positives (e.g. references 'User' -> matches class 'User' AND function 'User' if it exists)
+            # A more advanced version would check imports to resolve ambiguity.
+            for symbol_id, name, qualified_name, kind, symbol_file_id in potential_matches:
                 if symbol_file_id == file_id:
-                    continue  # Skip self-references
+                     continue # Skip self-references (optional, usually we want cross-file refs)
 
-                # Simple text search (in production, use AST analysis)
-                # Look for the symbol name in the file content
-                lines = file_content.split('\n')
-                for line_num, line in enumerate(lines):
-                    # Basic heuristic: symbol appears and isn't in a comment/string
-                    if name in line and not line.strip().startswith(('/', '#', '*', '"', "'")):
-                        # Found a potential reference
-                        edges.append(Edge(
-                            repo_id=repo_id,
-                            from_file_id=file_id,
-                            to_file_id=symbol_file_id,
-                            from_symbol_id=None,  # We don't know which symbol is referencing
-                            to_symbol_id=symbol_id,
-                            edge_type="reference",
-                            line_number=line_num,
-                            metadata=None
-                        ))
-                        break  # Only record one reference per symbol per file
+                edges.append(Edge(
+                    repo_id=repo_id,
+                    from_file_id=file_id,
+                    to_file_id=symbol_file_id,
+                    from_symbol_id=None,  # We don't know the specific source symbol context easily without more complex AST analysis
+                    to_symbol_id=symbol_id,
+                    edge_type="reference",
+                    line_number=0, # fast lookup doesn't give line number of *usage* easily, would need to map back
+                    metadata=None
+                ))
 
         finally:
             conn.close()

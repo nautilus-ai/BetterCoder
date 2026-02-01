@@ -114,7 +114,22 @@ CREATE TABLE IF NOT EXISTS memories (
 CREATE INDEX IF NOT EXISTS idx_memories_repo_commit ON memories(repo_id, commit_hash);
 CREATE INDEX IF NOT EXISTS idx_memories_created ON memories(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_memories_session ON memories(session_id);
+
 CREATE INDEX IF NOT EXISTS idx_memories_type ON memories(repo_id, type);
+
+-- ============================================================================
+-- EMBEDDINGS (Vector Storage)
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS embeddings (
+    embedding_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    repo_id TEXT NOT NULL,
+    embedding JSON NOT NULL,                 -- JSON string of vector array
+    created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
+    FOREIGN KEY(repo_id) REFERENCES repos(repo_id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_embeddings_repo ON embeddings(repo_id);
 
 -- ============================================================================
 -- CHUNKS (Code Chunks for Vector Search)

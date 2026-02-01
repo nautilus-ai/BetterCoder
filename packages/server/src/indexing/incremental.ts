@@ -206,30 +206,34 @@ export class IncrementalIndexer {
       const chunkTexts = chunkResult.chunks.map((c) => c.content);
       const embeddings = await this.indexerClient.embed(chunkTexts);
 
-      // Insert chunks and embeddings
+      // Collect chunk IDs for FAISS indexing
+      const chunkIds: number[] = [];
+
+      // Insert chunks to SQLite
       for (let i = 0; i < chunkResult.chunks.length; i++) {
         const chunk = chunkResult.chunks[i];
-        const embedding = embeddings[i];
 
-        // Insert embedding
-        const embeddingId = this.db.insertEmbedding({
-          repo_id: this.repoId,
-          embedding: JSON.stringify(embedding),
-        });
-
-        // Insert chunk
-        this.db.insertChunk({
+        // Insert chunk to SQLite
+        const chunkId = this.db.insertChunk({
           file_id: fileId,
           repo_id: this.repoId,
-          chunk_index: i,
+          commit_hash: result.commit_hash,
+          content: chunk.content,
           start_line: chunk.start_line,
           end_line: chunk.end_line,
-          content: chunk.content,
-          embedding_id: embeddingId,
-          symbol_name: chunk.symbol_name || null,
+          embedding_id: null, // Will be updated after FAISS storage if needed
+          chunk_type: null,
+          context_before: null,
+          context_after: null,
         });
 
+        chunkIds.push(chunkId);
         result.chunks_added++;
+      }
+
+      // Store embeddings in FAISS vector index
+      if (chunkIds.length > 0) {
+        await this.indexerClient.storeEmbeddings(this.repoId, chunkIds, embeddings);
       }
 
       // Update file count based on change type

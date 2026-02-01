@@ -31,6 +31,7 @@ import { getLogger } from './monitoring/logger.js';
 import { getPerformanceMonitor } from './monitoring/metrics.js';
 import { getHealthChecker } from './monitoring/health.js';
 import { getIndexerClient } from './indexer-client.js';
+import { startTriggerWatcher } from './monitoring/trigger-watcher.js';
 
 // Prompts
 import { listPrompts, renderPrompt } from './prompts.js';
@@ -59,10 +60,14 @@ const indexerClient = getIndexerClient();
 // Set up health checker components
 healthChecker.setComponents(db, indexerClient, undefined); // LSP manager will be set later
 
-logger.info('MCP Code Intelligence Server starting...', {
+// Start trigger watcher for git hook integration
+const triggerWatcher = startTriggerWatcher(db, indexerClient);
+
+logger.info('BetterCoder Server starting...', {
   version: SERVER_VERSION,
   data_dir: DATA_DIR,
   db_path: DB_PATH,
+  trigger_watcher: 'enabled',
 });
 
 // Define all available tools
@@ -537,6 +542,7 @@ process.on('SIGINT', async () => {
   logger.info('Received SIGINT, shutting down...');
   performanceMonitor.logSummary();
   healthChecker.stopPeriodicChecks();
+  triggerWatcher.stop();
   db.close();
   await server.close();
   process.exit(0);
@@ -546,6 +552,7 @@ process.on('SIGTERM', async () => {
   logger.info('Received SIGTERM, shutting down...');
   performanceMonitor.logSummary();
   healthChecker.stopPeriodicChecks();
+  triggerWatcher.stop();
   db.close();
   await server.close();
   process.exit(0);

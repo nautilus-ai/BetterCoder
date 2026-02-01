@@ -125,6 +125,23 @@ class SearchResponse(BaseModel):
     results: List[SearchResult]
 
 
+class VectorSearchRequest(BaseModel):
+    repo_id: str
+    query: str
+    limit: int = 10
+
+
+class VectorSearchResult(BaseModel):
+    id: int
+    score: float
+
+
+class VectorSearchResponse(BaseModel):
+    repo_id: str
+    query: str
+    results: List[VectorSearchResult]
+
+
 class IndexRequest(BaseModel):
     repo_id: str
     file_path: str
@@ -168,6 +185,19 @@ class GraphMetricsRequest(BaseModel):
 class GraphMetricsResponse(BaseModel):
     centrality: Optional[dict] = None
     pagerank: Optional[dict] = None
+
+
+class StoreEmbeddingsRequest(BaseModel):
+    repo_id: str
+    chunk_ids: List[int]
+    embeddings: List[List[float]]
+
+
+class StoreEmbeddingsResponse(BaseModel):
+    repo_id: str
+    chunks_stored: int
+    total_vectors: int
+    message: str
 
 
 # ============================================================================
@@ -281,6 +311,74 @@ async def embed_texts(request: EmbedRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@app.post("/store_embeddings", response_model=StoreEmbeddingsResponse)
+async def store_embeddings(request: StoreEmbeddingsRequest):
+    """
+    Store embeddings in FAISS vector index
+
+    This endpoint receives chunk IDs and their embeddings (already persisted to SQLite),
+    adds them to the FAISS vector index, and saves the index to disk.
+    """
+    logger.info(f"Storing {len(request.chunk_ids)} embeddings for repo {request.repo_id}")
+
+    try:
+        # Check if embedding model is loaded (to get dimension)
+        if not embedding_model:
+            raise HTTPException(status_code=503, detail="Embedding model not loaded")
+
+        # Validate inputs
+        if len(request.chunk_ids) != len(request.embeddings):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Mismatch: {len(request.chunk_ids)} chunk IDs but {len(request.embeddings)} embeddings"
+            )
+
+        if not request.chunk_ids:
+            raise HTTPException(status_code=400, detail="No embeddings to store")
+
+        # Convert embeddings to numpy array
+        import numpy as np
+        embeddings_array = np.array(request.embeddings, dtype=np.float32)
+
+        # Validate embedding dimension
+        if embeddings_array.shape[1] != embedding_model.dimension:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Embedding dimension mismatch: expected {embedding_model.dimension}, got {embeddings_array.shape[1]}"
+            )
+
+        # Get or create vector store with correct dimension
+        from .vector.store import get_vector_store
+        vector_store = get_vector_store(
+            repo_id=request.repo_id,
+            dimension=embedding_model.dimension,
+            storage_dir=os.path.expanduser("~/.bettercoder/vector_indices")
+        )
+
+        # Add embeddings to FAISS index
+        positions = vector_store.add_batch(request.chunk_ids, embeddings_array)
+
+        # Save index to disk
+        vector_store.save()
+
+        logger.info(
+            f"Stored {len(request.chunk_ids)} embeddings for repo {request.repo_id}. "
+            f"Total vectors in index: {vector_store.index.ntotal}"
+        )
+
+        return StoreEmbeddingsResponse(
+            repo_id=request.repo_id,
+            chunks_stored=len(request.chunk_ids),
+            total_vectors=vector_store.index.ntotal,
+            message=f"Successfully stored {len(request.chunk_ids)} embeddings"
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Store embeddings error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 # ============================================================================
 # Search Endpoints
 # ============================================================================
@@ -301,7 +399,11 @@ async def search_code(request: SearchRequest):
         query_embedding = model.embed_single(request.query)
 
         # 2. Search FAISS index (get more results for reranking)
-        vector_store = get_vector_store(request.repo_id)
+        vector_store = get_vector_store(
+            repo_id=request.repo_id,
+            dimension=embedding_model.dimension,
+            storage_dir=os.path.expanduser("~/.bettercoder/vector_indices")
+        )
         initial_results = vector_store.search(query_embedding, k=request.limit * 3)
 
         if not initial_results:
@@ -362,6 +464,63 @@ async def search_code(request: SearchRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@app.post("/vector_search", response_model=VectorSearchResponse)
+async def vector_search(request: VectorSearchRequest):
+    """
+    Pure vector similarity search without database joins
+
+    Returns IDs and scores from FAISS index only.
+    Useful for searching memories or other non-code entities.
+    """
+    logger.info(f"Vector search in {request.repo_id}: {request.query}")
+
+    try:
+        from .embeddings.model import get_embedding_model
+        from .vector.store import get_vector_store
+
+        # Check if embedding model is loaded
+        if not embedding_model:
+            raise HTTPException(status_code=503, detail="Embedding model not loaded")
+
+        # 1. Embed query
+        model = get_embedding_model()
+        query_embedding = model.embed_single(request.query)
+
+        # 2. Search FAISS index
+        vector_store = get_vector_store(
+            repo_id=request.repo_id,
+            dimension=embedding_model.dimension,
+            storage_dir=os.path.expanduser("~/.bettercoder/vector_indices")
+        )
+        results = vector_store.search(query_embedding, k=request.limit)
+
+        if not results:
+            return VectorSearchResponse(
+                repo_id=request.repo_id,
+                query=request.query,
+                results=[]
+            )
+
+        # 3. Format results (id, score pairs)
+        formatted_results = [
+            VectorSearchResult(id=item_id, score=score)
+            for item_id, score in results
+        ]
+
+        logger.info(f"Found {len(formatted_results)} results for vector search: {request.query}")
+
+        return VectorSearchResponse(
+            repo_id=request.repo_id,
+            query=request.query,
+            results=formatted_results
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Vector search error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 # ============================================================================
 # Indexing Endpoints
 # ============================================================================
@@ -407,14 +566,12 @@ async def index_file(request: IndexRequest):
             # Get or create vector store for this repo
             vector_store = get_vector_store(request.repo_id)
 
-            # Add chunks to vector store
-            # Note: chunk IDs should come from database after persisting
-            # For now, we'll log this step
+            # Embeddings generated successfully
+            # Note: The caller (Node.js server) is responsible for:
+            # 1. Persisting chunks to SQLite database
+            # 2. Calling /store_embeddings to add to FAISS index
+            # This endpoint only generates and returns the data.
             logger.info(f"Generated {len(embeddings_array)} embeddings for {request.file_path}")
-
-            # TODO: Persist to database and FAISS
-            # This requires coordination with the Node.js server
-            # which owns the SQLite database
 
         logger.info(
             f"Indexed {request.file_path}: {symbols_count} symbols, {chunks_count} chunks"

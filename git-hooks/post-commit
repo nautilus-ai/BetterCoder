@@ -1,0 +1,65 @@
+#!/bin/bash
+#
+# BetterCoder Post-Commit Hook
+#
+# Automatically triggers incremental re-indexing after each commit
+# to keep the code intelligence index up-to-date.
+#
+# Installation:
+#   ./scripts/install-git-hooks.sh
+#
+# Or manually:
+#   cp git-hooks/post-commit .git/hooks/post-commit
+#   chmod +x .git/hooks/post-commit
+
+# Get repository root
+REPO_ROOT=$(git rev-parse --show-toplevel)
+
+# Check if BetterCoder server is configured
+BETTERCODER_SERVER="${BETTERCODER_SERVER:-bettercoder}"
+BETTERCODER_ENABLED="${BETTERCODER_AUTO_INDEX:-true}"
+
+# Skip if auto-indexing is disabled
+if [ "$BETTERCODER_ENABLED" != "true" ]; then
+    exit 0
+fi
+
+# Log the re-indexing trigger
+echo "[BetterCoder] Commit detected, triggering incremental re-index..." >&2
+
+# Get the current commit hash
+COMMIT_HASH=$(git rev-parse HEAD)
+
+# Trigger re-indexing via the server
+# This communicates with the MCP server to update the index
+# The actual implementation depends on how the server is accessed
+
+# Option 1: Via HTTP API (if server exposes HTTP)
+if command -v curl >/dev/null 2>&1; then
+    # Attempt to trigger via API
+    # Note: This requires the server to be running
+    curl -s -X POST "http://localhost:3000/api/reindex" \
+        -H "Content-Type: application/json" \
+        -d "{
+            \"repo_path\": \"$REPO_ROOT\",
+            \"commit_hash\": \"$COMMIT_HASH\"
+        }" >/dev/null 2>&1 || true
+fi
+
+# Option 2: Via file-based trigger (more reliable)
+# Create a trigger file that the server can watch
+TRIGGER_DIR="${HOME}/.bettercoder/triggers"
+mkdir -p "$TRIGGER_DIR"
+
+TRIGGER_FILE="$TRIGGER_DIR/$(echo -n "$REPO_ROOT" | md5sum | cut -d' ' -f1).trigger"
+echo "$COMMIT_HASH" > "$TRIGGER_FILE"
+
+echo "[BetterCoder] Re-index triggered for commit $COMMIT_HASH" >&2
+
+# Optionally, run incremental indexing directly if server tools are available
+# This would require the server to be accessible via CLI
+# if command -v bettercoder-cli >/dev/null 2>&1; then
+#     bettercoder-cli reindex "$REPO_ROOT" --commit "$COMMIT_HASH" &
+# fi
+
+exit 0

@@ -248,31 +248,34 @@ export class InitialIndexer {
       const chunkTexts = chunkResult.chunks.map((c) => c.content);
       const embeddings = await this.indexerClient.embed(chunkTexts);
 
-      // Insert chunks and embeddings
+      // Collect chunk IDs and embeddings for FAISS indexing
+      const chunkIds: number[] = [];
+
+      // Insert chunks to SQLite (embedding_id will be set to chunk_id as string)
       for (let i = 0; i < chunkResult.chunks.length; i++) {
         const chunk = chunkResult.chunks[i];
-        const embedding = embeddings[i];
 
-        // Insert embedding
-        const embeddingId = this.db.insertEmbedding({
-          repo_id: repoId,
-          embedding: JSON.stringify(embedding),
-        });
-
-        // Insert chunk
-        this.db.insertChunk({
+        // Insert chunk to SQLite
+        const chunkId = this.db.insertChunk({
           file_id: fileId,
           repo_id: repoId,
-          chunk_index: i,
+          commit_hash: result.commit_hash,
+          content: chunk.content,
           start_line: chunk.start_line,
           end_line: chunk.end_line,
-          content: chunk.content,
-          embedding_id: embeddingId,
-          symbol_name: chunk.symbol_name || null,
+          embedding_id: null, // Will be updated after FAISS storage if needed
+          chunk_type: null,
+          context_before: null,
+          context_after: null,
         });
 
+        chunkIds.push(chunkId);
         result.chunks_created++;
       }
+
+      // Store embeddings in FAISS vector index
+      // The chunk_id serves as the identifier in FAISS
+      await this.indexerClient.storeEmbeddings(repoId, chunkIds, embeddings);
     }
   }
 
