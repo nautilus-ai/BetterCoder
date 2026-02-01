@@ -2,6 +2,8 @@ import { DatabaseClient } from '../storage/db.js';
 import { getRepoInfo, getAllTrackedFiles, detectLanguage } from '../repo.js';
 import { getIndexerClient } from '../indexer-client.js';
 import { execSync } from 'child_process';
+import { createInitialIndexer } from '../indexing/initial.js';
+import { getLogger } from '../monitoring/logger.js';
 
 export async function handleContextTools(
   toolName: string,
@@ -113,6 +115,64 @@ async function contextBootstrap(args: Record<string, unknown>, db: DatabaseClien
   const isIndexed = repo.last_indexed_commit !== null;
   const needsReindex = isIndexed && repo.last_indexed_commit !== repoInfo.current_commit;
 
+  // Trigger automatic indexing if needed
+  let indexingStatus = 'completed';
+  let indexingMessage = '';
+
+  if (!isIndexed) {
+    // Repository has never been indexed - trigger initial indexing
+    indexingStatus = 'started';
+    indexingMessage = 'Initial indexing started in background. This may take a few minutes.';
+
+    const logger = getLogger();
+    logger.info('Starting initial indexing for repository', {
+      repo_id: repoInfo.repo_id,
+      root_path: repoPath,
+      files_count: allFiles.length,
+    });
+
+    // Start indexing in background (don't await - let it run async)
+    const indexerClient = getIndexerClient();
+    const initialIndexer = createInitialIndexer(db, indexerClient, repoPath);
+
+    initialIndexer
+      .indexRepository()
+      .then((result) => {
+        logger.info('Initial indexing completed', {
+          repo_id: result.repo_id,
+          files_indexed: result.files_indexed,
+          symbols_extracted: result.symbols_extracted,
+          chunks_created: result.chunks_created,
+          duration_ms: result.duration_ms,
+          errors: result.errors.length,
+        });
+      })
+      .catch((error) => {
+        logger.error('Initial indexing failed', {
+          repo_id: repoInfo.repo_id,
+          error: error.message,
+        });
+      });
+  } else if (needsReindex) {
+    // Repository needs re-indexing due to new commits
+    indexingStatus = 'needs_reindex';
+    indexingMessage = `Repository has new commits since last index. Use incremental indexing to update.`;
+
+    const logger = getLogger();
+    logger.info('Repository needs re-indexing', {
+      repo_id: repoInfo.repo_id,
+      last_indexed: repo.last_indexed_commit,
+      current_commit: repoInfo.current_commit,
+    });
+
+    // TODO: Trigger incremental indexing
+    // const incrementalIndexer = createIncrementalIndexer(db, indexerClient, repoPath);
+    // incrementalIndexer.indexChanges(repo.last_indexed_commit);
+  } else {
+    indexingStatus = 'up_to_date';
+    indexingMessage = 'Repository is fully indexed and up to date.';
+  }
+
   // Get top files by graph centrality (if indexed)
   const topFilesByCentrality: Array<{ file: string; centrality: number }> = [];
   if (isIndexed && repo.last_indexed_commit) {
@@ -144,6 +204,8 @@ async function contextBootstrap(args: Record<string, unknown>, db: DatabaseClien
       is_indexed: isIndexed,
       last_indexed_commit: repo.last_indexed_commit,
       needs_reindex: needsReindex,
+      status: indexingStatus,
+      message: indexingMessage,
     },
     files: {
       total: allFiles.length,
@@ -178,7 +240,7 @@ async function contextBootstrap(args: Record<string, unknown>, db: DatabaseClien
       : undefined,
     summary: isIndexed
       ? `Repository is indexed. ${allFiles.length} files tracked across ${Object.keys(filesByLanguage).length} languages. Most central file: ${topFilesByCentrality[0]?.file || 'unknown'}.`
-      : `Repository is not yet indexed. Run indexing to enable semantic search and symbol queries. ${allFiles.length} files found.`,
+      : `Repository indexing started automatically. ${allFiles.length} files will be processed in background. Semantic search and symbol queries will be available shortly.`,
   };
 
   return {
