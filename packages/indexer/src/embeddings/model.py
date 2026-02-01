@@ -1,7 +1,8 @@
 """
 Local embedding model using sentence-transformers
 
-Uses all-MiniLM-L6-v2 (384 dimensions) for fast, accurate embeddings.
+Uses jinaai/jina-embeddings-v2-base-code (768 dimensions, 8192 token context)
+specifically trained on source code for superior code understanding.
 """
 
 from typing import List, Optional
@@ -17,7 +18,7 @@ class EmbeddingModel:
 
     def __init__(
         self,
-        model_name: str = "all-MiniLM-L6-v2",
+        model_name: str = "jinaai/jina-embeddings-v2-base-code",
         device: Optional[str] = None,
         batch_size: int = 32
     ):
@@ -122,7 +123,7 @@ _global_model: Optional[EmbeddingModel] = None
 
 
 def get_embedding_model(
-    model_name: str = "all-MiniLM-L6-v2",
+    model_name: str = "jinaai/jina-embeddings-v2-base-code",
     device: Optional[str] = None
 ) -> EmbeddingModel:
     """
