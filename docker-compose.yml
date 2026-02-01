@@ -1,0 +1,67 @@
+version: '3.8'
+
+services:
+  # Python Indexer Service
+  indexer:
+    build:
+      context: ./packages/indexer
+      dockerfile: Dockerfile
+    container_name: mcp-indexer
+    ports:
+      - "8765:8765"
+    volumes:
+      # Mount local code for development
+      - ./packages/indexer/src:/app/src:ro
+      # Persistent model cache
+      - indexer-models:/root/.cache/huggingface
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LOG_LEVEL=info
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8765/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - mcp-network
+    restart: unless-stopped
+
+  # MCP Server
+  server:
+    build:
+      context: ./packages/server
+      dockerfile: Dockerfile
+    container_name: mcp-server
+    depends_on:
+      indexer:
+        condition: service_healthy
+    volumes:
+      # Persistent database and data
+      - mcp-data:/data
+      # Mount source for development (optional)
+      - ./packages/server/src:/app/src:ro
+    environment:
+      - NODE_ENV=production
+      - MCP_DATA_DIR=/data
+      - MCP_DB_PATH=/data/code-intelligence.db
+      - MCP_INDEXER_URL=http://indexer:8765
+      - LOG_LEVEL=info
+      - MCP_LSP_JAVA_ENABLED=false
+      - MCP_LSP_PYTHON_ENABLED=false
+    stdin_open: true
+    tty: true
+    networks:
+      - mcp-network
+    restart: unless-stopped
+
+volumes:
+  # Persistent storage
+  mcp-data:
+    driver: local
+  indexer-models:
+    driver: local
+
+networks:
+  mcp-network:
+    driver: bridge

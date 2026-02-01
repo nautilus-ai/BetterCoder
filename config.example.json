@@ -1,0 +1,71 @@
+{
+  "server": {
+    "name": "mcp-code-intelligence",
+    "version": "0.1.0",
+    "data_dir": "~/.mcp-code-intelligence"
+  },
+  "database": {
+    "path": "~/.mcp-code-intelligence/code-intelligence.db",
+    "wal_mode": true,
+    "busy_timeout": 5000
+  },
+  "indexer": {
+    "url": "http://127.0.0.1:8765",
+    "timeout": 30000,
+    "max_retries": 3,
+    "auto_start": false
+  },
+  "lsp": {
+    "java": {
+      "enabled": true,
+      "jdt_ls_path": null,
+      "java_home": null
+    },
+    "python": {
+      "enabled": true,
+      "pyright_path": null
+    },
+    "health_check_interval": 30000,
+    "restart_on_crash": true,
+    "max_restart_attempts": 3
+  },
+  "indexing": {
+    "auto_index": false,
+    "auto_index_interval": 60000,
+    "batch_size": 10,
+    "max_file_size": 1048576,
+    "supported_languages": ["java", "python", "typescript", "javascript", "rust", "go"]
+  },
+  "embeddings": {
+    "model": "all-MiniLM-L6-v2",
+    "dimension": 384,
+    "batch_size": 32
+  },
+  "vector": {
+    "index_type": "flat",
+    "rerank_enabled": true,
+    "rerank_boost_factor": 1.5
+  },
+  "memory": {
+    "staleness_threshold": 0.5,
+    "staleness_penalty_factor": 0.5
+  },
+  "cache": {
+    "lsp": {
+      "enabled": true,
+      "memory_size": 500,
+      "db_enabled": true,
+      "ttl": 604800
+    }
+  },
+  "monitoring": {
+    "log_level": "info",
+    "log_file": null,
+    "health_check_interval": 300000,
+    "metrics_log_interval": 900000
+  },
+  "performance": {
+    "max_concurrent_requests": 100,
+    "request_timeout": 120000
+  }
+}

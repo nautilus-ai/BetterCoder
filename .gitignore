@@ -1,0 +1,198 @@
+# MCP Code Intelligence Server - .gitignore
+
+# ============================================================================
+# Node.js / TypeScript
+# ============================================================================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+.pnpm-debug.log*
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# Coverage
+coverage/
+*.lcov
+.nyc_output
+htmlcov/
+
+# ============================================================================
+# Python
+# ============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual environments
+venv/
+env/
+ENV/
+.venv
+
+# Distribution / packaging
+.Python
+*.egg-info/
+*.egg
+wheels/
+
+# Testing
+.pytest_cache/
+.tox/
+.coverage
+.coverage.*
+
+# MyPy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# ============================================================================
+# Data & Databases
+# ============================================================================
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# MCP data directory
+.mcp-code-intelligence/
+data/
+
+# Vector stores
+vector-stores/
+*.faiss
+*_mapping.json
+
+# Embeddings cache
+embeddings-cache/
+
+# ============================================================================
+# LSP
+# ============================================================================
+# Eclipse JDT LS
+.metadata/
+.settings/
+.project
+.classpath
+.jdt-ls/
+
+# Pyright
+.pyright/
+pyrightconfig.json
+
+# ============================================================================
+# Logs
+# ============================================================================
+*.log
+logs/
+
+# ============================================================================
+# Environment & Config
+# ============================================================================
+.env
+.env.local
+.env.*.local
+*.env
+
+# Personal config (keep example)
+config.local.json
+
+# ============================================================================
+# IDE / Editors
+# ============================================================================
+# VSCode
+.vscode/
+*.code-workspace
+
+# JetBrains
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# Vim
+*.swp
+*.swo
+*~
+.netrwhist
+
+# Sublime
+*.sublime-project
+*.sublime-workspace
+
+# ============================================================================
+# OS
+# ============================================================================
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Linux
+.directory
+.Trash-*
+
+# ============================================================================
+# Docker
+# ============================================================================
+docker-compose.override.yml
+
+# ============================================================================
+# Testing
+# ============================================================================
+test-results/
+.test-cache/
+
+# ============================================================================
+# Temporary files
+# ============================================================================
+tmp/
+temp/
+*.tmp
+*.bak
+
+# ============================================================================
+# Security
+# ============================================================================
+*.key
+*.pem
+*.p12
+*.pfx
+secrets/
+credentials/
+
+# ============================================================================
+# Project-specific
+# ============================================================================
+# Tree-sitter build artifacts
+packages/indexer/build/
+
+# Downloaded models (too large for git)
+packages/indexer/models/
+.cache/
+
+# Test databases
+test.db
+test-*.db
+
+# Performance profiling
+*.prof
+isolate-*.log
+
+# ============================================================================
+# Planning & Internal Docs (for GitHub deployment)
+# ============================================================================
+.internal/
