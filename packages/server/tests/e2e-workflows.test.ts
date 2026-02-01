@@ -47,9 +47,11 @@ beforeAll(() => {
   for (const file of files) {
     const fileId = db.insertFile({
       repo_id: repoId,
-      file_path: file.path,
+      path: file.path,
+      commit_hash: 'abc123',
       language: file.lang,
-      indexed_at: Math.floor(Date.now() / 1000),
+      content_hash: `hash-${file.path}`,
+      size_bytes: 0,
     });
     fileIds[file.path] = fileId;
   }
@@ -64,8 +66,11 @@ beforeAll(() => {
     kind: 'class',
     start_line: 5,
     end_line: 15,
+    start_col: null,
+    end_col: null,
     signature: 'public class Application',
     doc_comment: 'Main application class',
+    modifiers: null,
   });
 
   // UserController.java
@@ -77,8 +82,11 @@ beforeAll(() => {
     kind: 'class',
     start_line: 10,
     end_line: 50,
+    start_col: null,
+    end_col: null,
     signature: '@RestController public class UserController',
     doc_comment: 'REST controller for user operations',
+    modifiers: null,
   });
 
   db.insertSymbol({
@@ -89,8 +97,11 @@ beforeAll(() => {
     kind: 'method',
     start_line: 20,
     end_line: 30,
+    start_col: null,
+    end_col: null,
     signature: 'public User createUser(UserDTO dto)',
     doc_comment: 'Creates a new user',
+    modifiers: null,
   });
 
   // UserService.java
@@ -102,8 +113,11 @@ beforeAll(() => {
     kind: 'class',
     start_line: 8,
     end_line: 40,
+    start_col: null,
+    end_col: null,
     signature: '@Service public class UserService',
     doc_comment: 'Service layer for user management',
+    modifiers: null,
   });
 
   // User.java
@@ -115,8 +129,11 @@ beforeAll(() => {
     kind: 'class',
     start_line: 5,
     end_line: 25,
+    start_col: null,
+    end_col: null,
     signature: '@Entity public class User',
     doc_comment: 'User entity model',
+    modifiers: null,
   });
 
   // Create edges (imports/dependencies)
@@ -127,6 +144,7 @@ beforeAll(() => {
     from_symbol_id: null,
     to_symbol_id: null,
     edge_type: 'import',
+    line_number: null,
     metadata: JSON.stringify({ import: 'com.app.service.UserService' }),
   });
 
@@ -137,6 +155,7 @@ beforeAll(() => {
     from_symbol_id: null,
     to_symbol_id: null,
     edge_type: 'import',
+    line_number: null,
     metadata: JSON.stringify({ import: 'com.app.model.User' }),
   });
 });

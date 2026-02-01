@@ -56,6 +56,10 @@ class CodeChunker:
         """
         chunks = []
 
+        language_norm = language.lower()
+        if language_norm not in {"java", "python", "py"}:
+            return self._chunk_by_lines(content, file_path, language)
+
         try:
             # Parse file to get symbols
             parser = get_parser(language)

@@ -164,6 +164,7 @@ export class TriggerWatcher {
       const incrementalIndexer = createIncrementalIndexer(
         this.db,
         this.indexerClient,
+        repo.repo_id,
         repo.root_path
       );
 
@@ -172,10 +173,15 @@ export class TriggerWatcher {
         .indexChanges(repo.last_indexed_commit || 'HEAD~1')
         .then((result) => {
           logger.info('Incremental indexing completed', {
-            repo_id: result.repo_id,
-            files_updated: result.files_updated,
+            repo_id: repo.repo_id,
+            files_processed: result.files_processed,
+            files_added: result.files_added,
+            files_modified: result.files_modified,
             files_deleted: result.files_deleted,
-            symbols_updated: result.symbols_updated,
+            symbols_added: result.symbols_added,
+            symbols_deleted: result.symbols_deleted,
+            chunks_added: result.chunks_added,
+            chunks_deleted: result.chunks_deleted,
             duration_ms: result.duration_ms,
           });
 

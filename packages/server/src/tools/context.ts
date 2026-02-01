@@ -41,7 +41,25 @@ async function contextBootstrap(args: Record<string, unknown>, db: DatabaseClien
   }
 
   // Get all tracked files (filtered by supported languages)
-  const supportedExtensions = ['java', 'py'];
+  const supportedExtensions = [
+    'java',
+    'py',
+    'js',
+    'jsx',
+    'ts',
+    'tsx',
+    'html',
+    'htm',
+    'css',
+  ];
+  const supportedLanguages = new Set([
+    'java',
+    'python',
+    'javascript',
+    'typescript',
+    'html',
+    'css',
+  ]);
   const allFiles = getAllTrackedFiles(repoPath, supportedExtensions);
 
   // Get file breakdown by language
@@ -78,7 +96,7 @@ async function contextBootstrap(args: Record<string, unknown>, db: DatabaseClien
             message: message || '',
             files: files.filter((f) => {
               const lang = detectLanguage(f);
-              return lang && supportedExtensions.includes(lang.replace('python', 'py'));
+              return lang && supportedLanguages.has(lang);
             }),
           });
         }

@@ -7,6 +7,10 @@ from dataclasses import dataclass
 from tree_sitter import Language, Parser, Node, Tree
 import tree_sitter_java
 import tree_sitter_python
+import tree_sitter_javascript
+import tree_sitter_typescript
+import tree_sitter_html
+import tree_sitter_css
 
 
 @dataclass
@@ -47,6 +51,14 @@ class TreeSitterParser:
             self.language = Language(tree_sitter_java.language())
         elif language_name == "python":
             self.language = Language(tree_sitter_python.language())
+        elif language_name == "javascript":
+            self.language = Language(tree_sitter_javascript.language())
+        elif language_name == "typescript":
+            self.language = Language(tree_sitter_typescript.language_typescript())
+        elif language_name == "html":
+            self.language = Language(tree_sitter_html.language())
+        elif language_name == "css":
+            self.language = Language(tree_sitter_css.language())
         else:
             raise ValueError(f"Unsupported language: {language_name}")
 
@@ -59,7 +71,19 @@ class TreeSitterParser:
     def query(self, tree: Tree, query_string: str) -> List[tuple]:
         """Execute a tree-sitter query"""
         query = self.language.query(query_string)
-        return query.captures(tree.root_node)
+        captures_result = query.captures(tree.root_node)
+        
+        # New binding returns dict { capture_name: [nodes] }
+        if isinstance(captures_result, dict):
+            flat_captures = []
+            for capture_name, nodes in captures_result.items():
+                if not isinstance(nodes, list):
+                    nodes = [nodes]
+                for node in nodes:
+                    flat_captures.append((node, capture_name))
+            return flat_captures
+            
+        return captures_result
 
     def get_node_text(self, node: Node, source_code: bytes) -> str:
         """Extract text for a node"""
@@ -99,5 +123,17 @@ def get_parser(language: str) -> TreeSitterParser:
     elif language == "python":
         from .python import PythonParser
         return PythonParser()
+    elif language == "javascript" or language == "js":
+        from .javascript import JavascriptParser
+        return JavascriptParser()
+    elif language == "typescript" or language == "ts":
+        from .typescript import TypescriptParser
+        return TypescriptParser()
+    elif language == "html":
+        from .html import HtmlParser
+        return HtmlParser()
+    elif language == "css":
+        from .css import CssParser
+        return CssParser()
     else:
         raise ValueError(f"Unsupported language: {language}")

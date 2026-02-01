@@ -225,6 +225,25 @@ export class IndexerClient {
   }
 
   /**
+   * Build reference edges for a file
+   */
+  async buildReferences(
+    repo_id: string,
+    file_id: number,
+    file_path: string,
+    content: string,
+    language: string
+  ): Promise<{ edges_created: number }> {
+    return this.post<{ edges_created: number }>('/graph/build_references', {
+      repo_id,
+      file_id,
+      file_path,
+      content,
+      language,
+    });
+  }
+
+  /**
    * Generic POST request with retry logic
    */
   private async post<T>(endpoint: string, body: unknown): Promise<T> {

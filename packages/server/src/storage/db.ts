@@ -202,11 +202,25 @@ export class DatabaseClient {
     return stmt.get(file_id) as FileRecord | undefined;
   }
 
-  getFileByPath(repo_id: string, path: string, commit_hash: string): FileRecord | undefined {
+  getFileByPath(
+    repo_id: string,
+    path: string,
+    commit_hash?: string | null
+  ): FileRecord | undefined {
+    if (commit_hash) {
+      const stmt = this.db.prepare(`
+        SELECT * FROM files WHERE repo_id = ? AND path = ? AND commit_hash = ?
+      `);
+      return stmt.get(repo_id, path, commit_hash) as FileRecord | undefined;
+    }
+
     const stmt = this.db.prepare(`
-      SELECT * FROM files WHERE repo_id = ? AND path = ? AND commit_hash = ?
+      SELECT * FROM files
+      WHERE repo_id = ? AND path = ?
+      ORDER BY indexed_at DESC
+      LIMIT 1
     `);
-    return stmt.get(repo_id, path, commit_hash) as FileRecord | undefined;
+    return stmt.get(repo_id, path) as FileRecord | undefined;
   }
 
   getFilesByRepo(repo_id: string, commit_hash: string): FileRecord[] {
@@ -533,6 +547,20 @@ export class DatabaseClient {
       UPDATE files SET indexed_at = ? WHERE file_id = ?
     `);
     stmt.run(timestamp, file_id);
+  }
+
+  updateFileMetadata(
+    file_id: number,
+    content_hash: string,
+    size_bytes: number | null,
+    language: string | null
+  ): void {
+    const stmt = this.db.prepare(`
+      UPDATE files
+      SET content_hash = ?, size_bytes = ?, language = ?, indexed_at = strftime('%s', 'now')
+      WHERE file_id = ?
+    `);
+    stmt.run(content_hash, size_bytes, language, file_id);
   }
 
 

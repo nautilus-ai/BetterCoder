@@ -333,7 +333,7 @@ class PythonParser(TreeSitterParser):
                 if parent.type in ("function_definition", "class_definition") and parent.child_by_field_name("name") == node:
                     continue
                 # Skip parameter definitions associated with function definition
-                if parent.type == "parameter" or parent.parent.type == "parameters":
+                if parent.type == "parameter" or (parent.parent and parent.parent.type == "parameters"):
                     continue
                 # Skip assignments (left side)
                 if parent.type == "assignment" and parent.child_by_field_name("left") == node:

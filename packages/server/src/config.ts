@@ -145,7 +145,16 @@ const DEFAULT_CONFIG: ServerConfig = {
     auto_index_interval: 60000, // 1 minute
     batch_size: 10,
     max_file_size: 1024 * 1024, // 1MB
-    supported_languages: ['java', 'python', 'typescript', 'javascript', 'rust', 'go'],
+    supported_languages: [
+      'java',
+      'python',
+      'typescript',
+      'javascript',
+      'html',
+      'css',
+      'rust',
+      'go',
+    ],
   },
 
   embeddings: {

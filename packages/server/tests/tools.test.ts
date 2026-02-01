@@ -42,16 +42,20 @@ beforeAll(() => {
   // Create test files
   const fileId1 = db.insertFile({
     repo_id: testRepoId,
-    file_path: 'src/Main.java',
+    path: 'src/Main.java',
+    commit_hash: 'abc123',
     language: 'java',
-    indexed_at: Math.floor(Date.now() / 1000),
+    content_hash: 'hash-main',
+    size_bytes: 0,
   });
 
   const fileId2 = db.insertFile({
     repo_id: testRepoId,
-    file_path: 'src/utils/Helper.java',
+    path: 'src/utils/Helper.java',
+    commit_hash: 'abc123',
     language: 'java',
-    indexed_at: Math.floor(Date.now() / 1000),
+    content_hash: 'hash-helper',
+    size_bytes: 0,
   });
 
   // Create test symbols
@@ -63,8 +67,11 @@ beforeAll(() => {
     kind: 'class',
     start_line: 1,
     end_line: 50,
+    start_col: null,
+    end_col: null,
     signature: 'public class Main',
     doc_comment: 'Main application class',
+    modifiers: null,
   });
 
   db.insertSymbol({
@@ -75,8 +82,11 @@ beforeAll(() => {
     kind: 'method',
     start_line: 10,
     end_line: 20,
+    start_col: null,
+    end_col: null,
     signature: 'public static void main(String[] args)',
     doc_comment: 'Main entry point',
+    modifiers: null,
   });
 
   db.insertSymbol({
@@ -87,8 +97,11 @@ beforeAll(() => {
     kind: 'class',
     start_line: 1,
     end_line: 30,
+    start_col: null,
+    end_col: null,
     signature: 'public class Helper',
     doc_comment: 'Utility helper class',
+    modifiers: null,
   });
 
   // Create test edges
@@ -99,6 +112,7 @@ beforeAll(() => {
     from_symbol_id: null,
     to_symbol_id: null,
     edge_type: 'import',
+    line_number: null,
     metadata: JSON.stringify({ import: 'com.example.utils.Helper' }),
   });
 });

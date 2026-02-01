@@ -9,8 +9,9 @@ import { DatabaseClient } from '../storage/db.js';
 import { GitWatcher, GitChange } from './git-watcher.js';
 import { IndexerClient } from '../indexer-client.js';
 import { detectLanguage } from '../repo.js';
-import { readFileSync, existsSync } from 'fs';
+import { readFileSync, existsSync, statSync } from 'fs';
 import { join } from 'path';
+import { createHash } from 'crypto';
 
 export interface IncrementalIndexResult {
   files_processed: number;
@@ -32,7 +33,19 @@ export class IncrementalIndexer {
   private rootPath: string;
 
   // Supported language extensions
-  private readonly supportedExtensions = ['java', 'py', 'ts', 'js', 'rs', 'go'];
+  private readonly supportedExtensions = [
+    'java',
+    'py',
+    'ts',
+    'tsx',
+    'js',
+    'jsx',
+    'html',
+    'htm',
+    'css',
+    'rs',
+    'go',
+  ];
 
   constructor(
     db: DatabaseClient,
@@ -77,14 +90,16 @@ export class IncrementalIndexer {
 
       console.log(`Found ${sourceChanges.length} source file changes`);
 
+      const currentCommit = this.gitWatcher.getCurrentCommit();
+      const commitHash = currentCommit || 'unknown';
+
       // Process each changed file
       for (const change of sourceChanges) {
-        await this.processChange(change, result);
+        await this.processChange(change, result, commitHash);
         result.files_processed++;
       }
 
       // Update repo's last indexed commit
-      const currentCommit = this.gitWatcher.getCurrentCommit();
       if (currentCommit) {
         this.db.updateRepoIndexedCommit(this.repoId, currentCommit);
       }
@@ -102,7 +117,8 @@ export class IncrementalIndexer {
    */
   private async processChange(
     change: GitChange,
-    result: IncrementalIndexResult
+    result: IncrementalIndexResult,
+    commitHash: string
   ): Promise<void> {
     const filePath = change.file_path;
     const fullPath = join(this.rootPath, filePath);
@@ -127,12 +143,18 @@ export class IncrementalIndexer {
       return;
     }
 
+    const stats = statSync(fullPath);
+
     // Read file content
     const content = readFileSync(fullPath, 'utf-8');
+    const contentHash = createHash('sha256').update(content).digest('hex');
 
     // Detect language
     const language = detectLanguage(filePath);
-    if (!language || !['java', 'python'].includes(language)) {
+    if (
+      !language ||
+      !['java', 'python', 'javascript', 'typescript', 'html', 'css'].includes(language)
+    ) {
       console.log(`Skipping unsupported language: ${language} for ${filePath}`);
       return;
     }
@@ -141,18 +163,19 @@ export class IncrementalIndexer {
     const oldStats = await this.deleteFileData(filePath, result);
 
     // Get or create file record
-    let fileId = this.db.getFileByPath(this.repoId, filePath)?.file_id;
+    let fileId = this.db.getFileByPath(this.repoId, filePath, commitHash)?.file_id;
 
     if (!fileId) {
       fileId = this.db.insertFile({
         repo_id: this.repoId,
-        file_path: filePath,
+        path: filePath,
+        commit_hash: commitHash,
         language,
-        indexed_at: Math.floor(Date.now() / 1000),
+        content_hash: contentHash,
+        size_bytes: stats.size,
       });
     } else {
-      // Update indexed timestamp
-      this.db.updateFileIndexedAt(fileId, Math.floor(Date.now() / 1000));
+      this.db.updateFileMetadata(fileId, contentHash, stats.size, language);
     }
 
     // Parse file with indexer service
@@ -174,8 +197,11 @@ export class IncrementalIndexer {
           kind: symbol.kind,
           start_line: symbol.start_line,
           end_line: symbol.end_line,
+          start_col: symbol.start_col ?? null,
+          end_col: symbol.end_col ?? null,
           signature: symbol.signature || null,
           doc_comment: symbol.doc_comment || null,
+          modifiers: null,
         });
 
         result.symbols_added++;
@@ -190,6 +216,7 @@ export class IncrementalIndexer {
           from_symbol_id: null,
           to_symbol_id: null,
           edge_type: 'import',
+          line_number: null,
           metadata: JSON.stringify({ import: importEdge.import_name }),
         });
       }
@@ -217,7 +244,7 @@ export class IncrementalIndexer {
         const chunkId = this.db.insertChunk({
           file_id: fileId,
           repo_id: this.repoId,
-          commit_hash: result.commit_hash,
+          commit_hash: commitHash,
           content: chunk.content,
           start_line: chunk.start_line,
           end_line: chunk.end_line,

@@ -321,7 +321,7 @@ class JavaParser(TreeSitterParser):
             if parent:
                 # Skip class/method/field declarations
                 if parent.type in ("class_declaration", "interface_declaration", "enum_declaration", 
-                                 "method_declaration", "variable_declarator") and parent.child_by_field_name("name") == node:
+                                 "method_declaration", "variable_declarator", "formal_parameter") and parent.child_by_field_name("name") == node:
                     continue
                 # Skip package and import declarations
                 if parent.type in ("package_declaration", "import_declaration"):

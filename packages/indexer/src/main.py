@@ -232,14 +232,18 @@ async def parse_code(request: ParseRequest):
 
     try:
         # Parse with tree-sitter
-        if request.language.lower() == 'java':
+        language = request.language.lower()
+
+        if language == 'java':
             from .parser.java import JavaParser
             parser = JavaParser()
             symbols, imports = parser.parse(request.content)
-        elif request.language.lower() in ['python', 'py']:
+        elif language in ['python', 'py']:
             from .parser.python import PythonParser
             parser = PythonParser()
             symbols, imports = parser.parse(request.content)
+        elif language in ['javascript', 'js', 'typescript', 'ts', 'tsx', 'jsx', 'html', 'css']:
+            symbols, imports = [], []
         else:
             logger.warning(f"Unsupported language: {request.language}")
             return ParseResponse(
@@ -662,6 +666,61 @@ async def compute_graph_metrics(request: GraphMetricsRequest):
         )
     except Exception as e:
         logger.error(f"Graph metrics error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+class BuildReferencesRequest(BaseModel):
+    repo_id: str
+    file_id: int
+    file_path: str
+    content: str
+    language: str
+
+
+class BuildReferencesResponse(BaseModel):
+    edges_created: int
+
+
+@app.post("/graph/build_references", response_model=BuildReferencesResponse)
+async def build_references(request: BuildReferencesRequest):
+    """Build reference edges for a file"""
+    logger.info(f"Building references for {request.file_path} ({request.language})")
+
+    try:
+        from .graph.builder import get_graph_builder
+        import sqlite3
+        import os
+
+        # Get database path
+        db_path = os.path.expanduser("~/.bettercoder/bettercoder.db")
+
+        if not os.path.exists(db_path):
+            raise HTTPException(status_code=404, detail="Database not found")
+
+        # Connect to database
+        conn = sqlite3.connect(db_path) # Not strictly needed if builder handles it, but good for validation
+        conn.close()
+
+        # Build references
+        builder = get_graph_builder()
+        edges = builder.build_reference_edges(
+            request.repo_id,
+            request.content,
+            request.file_id,
+            request.language
+        )
+
+        inserted_count = 0
+        if edges:
+            inserted_count = builder.insert_edges(edges)
+
+        logger.info(f"Created {inserted_count} reference edges for {request.file_path}")
+
+        return BuildReferencesResponse(
+            edges_created=inserted_count
+        )
+    except Exception as e:
+        logger.error(f"Build references error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 

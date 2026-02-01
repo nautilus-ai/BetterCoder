@@ -11,6 +11,7 @@ import { IndexerClient } from '../indexer-client.js';
 import { getRepoInfo, detectLanguage } from '../repo.js';
 import { readFileSync, existsSync } from 'fs';
 import { join, extname } from 'path';
+import { createHash } from 'crypto';
 
 export interface InitialIndexOptions {
   languages?: string[]; // Languages to index (default: ['java', 'python'])
@@ -48,7 +49,14 @@ export class InitialIndexer {
 
     // Set defaults
     this.options = {
-      languages: options.languages || ['java', 'python'],
+      languages: options.languages || [
+        'java',
+        'python',
+        'javascript',
+        'typescript',
+        'html',
+        'css',
+      ],
       maxFileSize: options.maxFileSize || 1024 * 1024, // 1MB
       batchSize: options.batchSize || 10,
     };
@@ -191,19 +199,23 @@ export class InitialIndexer {
       throw new Error(`Unsupported language: ${language}`);
     }
 
+    const contentHash = createHash('sha256').update(content).digest('hex');
+
     // Insert or update file record
-    let file = this.db.getFileByPath(repoId, filePath);
+    let file = this.db.getFileByPath(repoId, filePath, result.commit_hash);
     let fileId: number;
 
     if (file) {
       fileId = file.file_id;
-      this.db.updateFileIndexedAt(fileId, Math.floor(Date.now() / 1000));
+      this.db.updateFileMetadata(fileId, contentHash, stats.size, language);
     } else {
       fileId = this.db.insertFile({
         repo_id: repoId,
-        file_path: filePath,
+        path: filePath,
+        commit_hash: result.commit_hash,
         language,
-        indexed_at: Math.floor(Date.now() / 1000),
+        content_hash: contentHash,
+        size_bytes: stats.size,
       });
     }
 
@@ -220,8 +232,11 @@ export class InitialIndexer {
         kind: symbol.kind,
         start_line: symbol.start_line,
         end_line: symbol.end_line,
+        start_col: symbol.start_col ?? null,
+        end_col: symbol.end_col ?? null,
         signature: symbol.signature || null,
         doc_comment: symbol.doc_comment || null,
+        modifiers: null,
       });
 
       result.symbols_extracted++;
@@ -236,6 +251,7 @@ export class InitialIndexer {
         from_symbol_id: null,
         to_symbol_id: null,
         edge_type: 'import',
+        line_number: null,
         metadata: JSON.stringify({ import: importEdge.import_name }),
       });
     }
@@ -307,8 +323,49 @@ export class InitialIndexer {
     }
 
     // Find reference edges using the Python indexer
-    // This would call the indexer service to find cross-references
-    // For now, we'll skip this as it requires more complex analysis
+    console.log('Building reference edges...');
+
+    // Get all source files again (we need their file_ids now)
+    const allFiles = this.db.getFilesByRepo(repoId, result.commit_hash);
+
+    // Filter to source files
+    const supportedExtensions = ['.java', '.py']; // Currently only Java and Python supported for references
+    const filesToProcess = allFiles.filter(file => {
+      const ext = extname(file.path).toLowerCase();
+      return supportedExtensions.includes(ext) && file.language;
+    });
+
+    console.log(`Processing references for ${filesToProcess.length} files...`);
+
+    // Process in batches
+    for (let i = 0; i < filesToProcess.length; i += this.options.batchSize) {
+      const batch = filesToProcess.slice(i, i + this.options.batchSize);
+
+      await Promise.all(
+        batch.map(async (file) => {
+          try {
+            // Read content (needed for AST parsing)
+            const fullPath = join(this.rootPath, file.path);
+            if (existsSync(fullPath)) {
+              const content = readFileSync(fullPath, 'utf-8');
+              const response = await this.indexerClient.buildReferences(
+                repoId,
+                file.file_id,
+                file.path,
+                content,
+                file.language!
+              );
+              result.edges_created += response.edges_created;
+            }
+          } catch (error) {
+            console.warn(`Failed to build references for ${file.path}:`, error);
+          }
+        })
+      );
+
+      const progress = Math.min(i + this.options.batchSize, filesToProcess.length);
+      console.log(`Reference progress: ${progress}/${filesToProcess.length} files`);
+    }
 
     console.log(`Built graph with ${result.edges_created} resolved edges`);
   }
@@ -326,7 +383,7 @@ export class InitialIndexer {
     const files = this.db.getFilesByRepoId(repoId);
 
     for (const file of files) {
-      const fileName = file.file_path.split('/').pop()?.replace(/\.(java|py)$/, '');
+      const fileName = file.path.split('/').pop()?.replace(/\.(java|py)$/, '');
 
       if (fileName === className) {
         return { file_id: file.file_id };
@@ -372,7 +429,12 @@ export class InitialIndexer {
       '.java': 'java',
       '.py': 'python',
       '.ts': 'typescript',
+      '.tsx': 'typescript',
       '.js': 'javascript',
+      '.jsx': 'javascript',
+      '.html': 'html',
+      '.htm': 'html',
+      '.css': 'css',
       '.rs': 'rust',
       '.go': 'go',
     };
