@@ -19,8 +19,8 @@ WORKDIR /app
 COPY package*.json ./
 COPY tsconfig.json ./
 
-# Install dependencies
-RUN npm ci --only=production && \
+# Install dependencies (including dev deps for build)
+RUN npm ci && \
     npm cache clean --force
 
 # Copy source code
@@ -28,6 +28,9 @@ COPY src/ ./src/
 
 # Build TypeScript
 RUN npm run build
+
+# Remove dev dependencies after build
+RUN npm prune --production
 
 # Create data directory
 RUN mkdir -p /data && \

@@ -107,13 +107,13 @@ export interface ServerConfig {
  */
 const DEFAULT_CONFIG: ServerConfig = {
   server: {
-    name: 'mcp-code-intelligence',
-    version: '0.1.0',
-    data_dir: join(homedir(), '.mcp-code-intelligence'),
+    name: 'bettercoder',
+    version: '0.2.0',
+    data_dir: join(homedir(), '.bettercoder'),
   },
 
   database: {
-    path: join(homedir(), '.mcp-code-intelligence', 'code-intelligence.db'),
+    path: join(homedir(), '.bettercoder', 'bettercoder.db'),
     wal_mode: true,
     busy_timeout: 5000,
   },
@@ -149,9 +149,9 @@ const DEFAULT_CONFIG: ServerConfig = {
   },
 
   embeddings: {
-    model: 'all-MiniLM-L6-v2',
-    dimension: 384,
-    batch_size: 32,
+    model: 'jinaai/jina-embeddings-v2-base-code',
+    dimension: 768,
+    batch_size: 16,
   },
 
   vector: {

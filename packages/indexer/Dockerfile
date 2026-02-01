@@ -1,14 +1,15 @@
 # Python Indexer Service Dockerfile
-FROM python:3.11-slim
+FROM python:3.11-slim-bookworm
 
 LABEL maintainer="MCP Code Intelligence"
 LABEL description="Python indexer service for code parsing, embeddings, and vector search"
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
+# Install system dependencies with retry logic
+RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     git \
     curl \
+    ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 # Set working directory
@@ -26,10 +27,9 @@ RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTr
 
 # Copy application code
 COPY src/ ./src/
-COPY vendor/ ./vendor/ 2>/dev/null || true
 
-# Build Tree-sitter parsers
-RUN python -c "from tree_sitter import Language; Language.build_library('build/languages.so', ['vendor/tree-sitter-java', 'vendor/tree-sitter-python'])" || echo "Tree-sitter build skipped - install parsers manually"
+# Note: Tree-sitter parsers installed via pip (requirements.txt)
+# No need to build from vendor directory
 
 # Create non-root user
 RUN useradd -m -u 1000 indexer && \

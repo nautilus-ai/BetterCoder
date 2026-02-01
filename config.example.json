@@ -1,11 +1,11 @@
 {
   "server": {
-    "name": "mcp-code-intelligence",
-    "version": "0.1.0",
-    "data_dir": "~/.mcp-code-intelligence"
+    "name": "bettercoder",
+    "version": "0.2.0",
+    "data_dir": "~/.bettercoder"
   },
   "database": {
-    "path": "~/.mcp-code-intelligence/code-intelligence.db",
+    "path": "~/.bettercoder/bettercoder.db",
     "wal_mode": true,
     "busy_timeout": 5000
   },
@@ -37,9 +37,10 @@
     "supported_languages": ["java", "python", "typescript", "javascript", "rust", "go"]
   },
   "embeddings": {
-    "model": "all-MiniLM-L6-v2",
-    "dimension": 384,
-    "batch_size": 32
+    "model": "jinaai/jina-embeddings-v2-base-code",
+    "dimension": 768,
+    "batch_size": 16,
+    "max_seq_length": 8192
   },
   "vector": {
     "index_type": "flat",

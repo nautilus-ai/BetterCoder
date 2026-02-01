@@ -107,6 +107,42 @@ await tool('memory.upsert', {
 
 ---
 
+## 🔌 AI Tool Integration
+
+Connect this MCP server to your favorite AI coding assistants:
+
+### Claude Code
+
+```bash
+# Automated setup
+./scripts/setup-claude-code.sh
+
+# Manual configuration
+# Edit ~/.claude/config.json - see docs/CLAUDE_CODE_INTEGRATION.md
+```
+
+### Cursor
+
+```bash
+# Automated setup
+./scripts/setup-cursor.sh
+
+# Manual configuration
+# Edit Cursor settings.json - see docs/CURSOR_INTEGRATION.md
+```
+
+**Documentation:**
+- [Claude Code Integration Guide](docs/CLAUDE_CODE_INTEGRATION.md)
+- [Cursor Integration Guide](docs/CURSOR_INTEGRATION.md)
+
+**What you get:**
+- All 16 tools available in your AI assistant
+- Natural language queries: "Find authentication code"
+- Automatic context building and memory
+- Semantic code search and navigation
+
+---
+
 ## 🛠️ Features
 
 ### Memory Tools (3)

@@ -31,15 +31,15 @@ import { getHealthChecker } from './monitoring/health.js';
 import { getIndexerClient } from './indexer-client.js';
 
 // Server configuration
-const SERVER_NAME = 'mcp-code-intelligence';
-const SERVER_VERSION = '0.1.0';
+const SERVER_NAME = 'bettercoder';
+const SERVER_VERSION = '0.2.0';
 
 // Database path
-const DATA_DIR = join(homedir(), '.mcp-code-intelligence');
+const DATA_DIR = join(homedir(), '.bettercoder');
 if (!existsSync(DATA_DIR)) {
   mkdirSync(DATA_DIR, { recursive: true });
 }
-const DB_PATH = join(DATA_DIR, 'code-intelligence.db');
+const DB_PATH = join(DATA_DIR, 'bettercoder.db');
 
 // Initialize database
 const db = new DatabaseClient(DB_PATH);

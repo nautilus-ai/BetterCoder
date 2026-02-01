@@ -1,6 +1,8 @@
-# MCP Code Intelligence Server
+# BetterCoder Server
 
 Node.js/TypeScript MCP server component.
+
+Part of the **BetterCoder** project - AI-powered code understanding through Model Context Protocol.
 
 ## Development
 

@@ -1,6 +1,8 @@
-# MCP Code Intelligence Indexer
+# BetterCoder Indexer
 
 Python indexer service for code parsing, embeddings, and vector search.
+
+Part of the **BetterCoder** project - AI-powered code understanding through MCP.
 
 ## Development
 
