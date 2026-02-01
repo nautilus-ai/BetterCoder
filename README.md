@@ -362,6 +362,40 @@ Connect this MCP server to your favorite AI coding assistants:
 - `diagnostics.logs` - Recent log entries
 - `diagnostics.repo_stats` - Repository statistics
 
+### 🎓 Agent Discipline System (5 Prompts)
+
+**Automatic guidance for using tools effectively**
+
+BetterCoder includes **MCP Prompts** - pre-configured instruction templates that automatically guide AI agents to use tools efficiently without manual prompting every time.
+
+**Available Prompts:**
+- `best-practices` - Comprehensive guide for using all 16 tools effectively
+- `task-completion-checklist` - Ensures agents save context after completing tasks
+- `new-repository-workflow` - Step-by-step workflow for exploring unfamiliar codebases
+- `bug-investigation-workflow` - Systematic approach to debugging with BetterCoder
+- `refactoring-workflow` - Safe refactoring with full impact analysis
+
+**Why This Matters:**
+
+❌ **Without discipline:** Agents forget to save context, guess file paths, miss important code relationships
+✅ **With prompts:** Agents automatically follow best practices, save liberally, search semantically, navigate intelligently
+
+**Example:**
+```
+# Agent invokes prompt at session start
+GET_PROMPT: best-practices
+→ Receives comprehensive guide on memory discipline, semantic search, symbol navigation
+
+# Agent completes a task
+GET_PROMPT: task-completion-checklist
+  task_description: "Implemented OAuth2 authentication"
+→ Receives customized checklist ensuring all context is saved
+```
+
+**Result:** Agents that use BetterCoder like experts from day one.
+
+See [Agent Discipline Guide](docs/AGENT_DISCIPLINE.md) for complete documentation.
+
 ---
 
 ## 🏗️ Architecture

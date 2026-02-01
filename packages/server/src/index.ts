@@ -5,6 +5,8 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
+  ListPromptsRequestSchema,
+  GetPromptRequestSchema,
   Tool,
 } from '@modelcontextprotocol/sdk/types.js';
 import { DatabaseClient } from './storage/db.js';
@@ -29,6 +31,9 @@ import { getLogger } from './monitoring/logger.js';
 import { getPerformanceMonitor } from './monitoring/metrics.js';
 import { getHealthChecker } from './monitoring/health.js';
 import { getIndexerClient } from './indexer-client.js';
+
+// Prompts
+import { listPrompts, renderPrompt } from './prompts.js';
 
 // Server configuration
 const SERVER_NAME = 'bettercoder';
@@ -395,6 +400,45 @@ const server = new Server(
 // Handle tool listing
 server.setRequestHandler(ListToolsRequestSchema, async () => {
   return { tools };
+});
+
+// Handle prompt listing
+server.setRequestHandler(ListPromptsRequestSchema, async () => {
+  const prompts = listPrompts();
+  return {
+    prompts: prompts.map((p) => ({
+      name: p.name,
+      description: p.description,
+    })),
+  };
+});
+
+// Handle prompt requests
+server.setRequestHandler(GetPromptRequestSchema, async (request) => {
+  const { name, arguments: args } = request.params;
+
+  logger.info(`Prompt requested: ${name}`, {
+    prompt: name,
+    args: Object.keys(args || {}).join(', '),
+  });
+
+  const promptText = renderPrompt(name, args || {});
+
+  if (!promptText) {
+    throw new Error(`Unknown prompt: ${name}`);
+  }
+
+  return {
+    messages: [
+      {
+        role: 'user',
+        content: {
+          type: 'text',
+          text: promptText,
+        },
+      },
+    ],
+  };
 });
 
 // Handle tool calls
