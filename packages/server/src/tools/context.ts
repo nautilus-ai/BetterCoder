@@ -166,9 +166,8 @@ async function contextBootstrap(args: Record<string, unknown>, db: DatabaseClien
         });
       })
       .catch((error) => {
-        logger.error('Initial indexing failed', {
+        logger.error('Initial indexing failed', error as Error, {
           repo_id: repoInfo.repo_id,
-          error: error.message,
         });
       });
   } else if (needsReindex) {
@@ -193,8 +192,9 @@ async function contextBootstrap(args: Record<string, unknown>, db: DatabaseClien
 
   // Get top files by graph centrality (if indexed)
   const topFilesByCentrality: Array<{ file: string; centrality: number }> = [];
+  let centralityMetrics: any[] = [];
   if (isIndexed && repo.last_indexed_commit) {
-    const centralityMetrics = db.getTopMetrics(
+    centralityMetrics = db.getTopMetrics(
       repoInfo.repo_id,
       repo.last_indexed_commit,
       'centrality',
@@ -212,6 +212,7 @@ async function contextBootstrap(args: Record<string, unknown>, db: DatabaseClien
       }
     }
   }
+
 
   const result = {
     repo_id: repoInfo.repo_id,
@@ -249,12 +250,12 @@ async function contextBootstrap(args: Record<string, unknown>, db: DatabaseClien
       total_memories: memories.length,
       by_type: memoryTypes,
     },
-    key_insights: isIndexed && topFilesByCentrality.length > 0
+    key_insights: isIndexed && topFilesByCentrality.length > 0 && centralityMetrics
       ? {
-          most_central_file: topFilesByCentrality[0].file,
-          most_active_file: topFilesByActivity.length > 0 ? topFilesByActivity[0].file : null,
-          total_connections: centralityMetrics.reduce((sum, m) => sum + m.metric_value, 0),
-        }
+        most_central_file: topFilesByCentrality[0].file,
+        most_active_file: topFilesByActivity.length > 0 ? topFilesByActivity[0].file : null,
+        total_connections: centralityMetrics.reduce((sum: number, m: any) => sum + m.metric_value, 0),
+      }
       : undefined,
     summary: isIndexed
       ? `Repository is indexed. ${allFiles.length} files tracked across ${Object.keys(filesByLanguage).length} languages. Most central file: ${topFilesByCentrality[0]?.file || 'unknown'}.`
@@ -271,7 +272,7 @@ async function contextBootstrap(args: Record<string, unknown>, db: DatabaseClien
   };
 }
 
-async function contextSearch(args: Record<string, unknown>, db: DatabaseClient) {
+async function contextSearch(args: Record<string, unknown>, _db: DatabaseClient) {
   const repoPath = args.repo_path as string;
   const query = args.query as string;
   const limit = (args.limit as number) || 10;

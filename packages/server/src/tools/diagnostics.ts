@@ -15,8 +15,8 @@ const logger = getLogger().child({ component: 'diagnostics' });
  * Get system health status
  */
 export async function diagnosticsHealth(
-  args: Record<string, unknown>,
-  db: DatabaseClient
+  _args: Record<string, unknown>,
+  _db: DatabaseClient
 ): Promise<unknown> {
   logger.info('Diagnostics health check requested');
 
@@ -50,8 +50,8 @@ export async function diagnosticsHealth(
  * Get performance metrics
  */
 export async function diagnosticsMetrics(
-  args: Record<string, unknown>,
-  db: DatabaseClient
+  _args: Record<string, unknown>,
+  _db: DatabaseClient
 ): Promise<unknown> {
   logger.info('Performance metrics requested');
 
@@ -105,7 +105,7 @@ export async function diagnosticsMetrics(
  */
 export async function diagnosticsLogs(
   args: { limit?: number },
-  db: DatabaseClient
+  _db: DatabaseClient
 ): Promise<unknown> {
   const limit = args.limit || 100;
   logger.info('Recent logs requested', { limit });

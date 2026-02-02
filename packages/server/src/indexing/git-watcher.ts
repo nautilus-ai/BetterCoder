@@ -7,7 +7,7 @@
 
 import { execSync } from 'child_process';
 import { existsSync, statSync, watch, FSWatcher } from 'fs';
-import { join, relative } from 'path';
+import { join } from 'path';
 import { EventEmitter } from 'events';
 
 export interface GitChange {
@@ -227,7 +227,7 @@ export class GitWatcher extends EventEmitter {
     this.watcher = watch(
       this.rootPath,
       { recursive: true },
-      (eventType, filename) => {
+      (_eventType, filename) => {
         if (!filename) return;
 
         // Ignore .git directory changes

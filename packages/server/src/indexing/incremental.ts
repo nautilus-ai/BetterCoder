@@ -189,7 +189,7 @@ export class IncrementalIndexer {
 
       // Insert symbols
       for (const symbol of parseResult.symbols) {
-        const symbolId = this.db.insertSymbol({
+        this.db.insertSymbol({
           file_id: fileId,
           repo_id: this.repoId,
           name: symbol.name,

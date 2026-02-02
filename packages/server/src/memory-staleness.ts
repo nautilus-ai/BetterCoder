@@ -88,7 +88,7 @@ export function checkMemoryStaleness(
     stale_files: staleFiles,
     total_file_refs: fileRefs.length,
     changed_files_count: staleFiles.length,
-    staleness_score,
+    staleness_score: stalenessScore,
   };
 }
 

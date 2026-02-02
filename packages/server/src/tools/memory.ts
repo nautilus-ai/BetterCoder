@@ -33,7 +33,7 @@ async function memoryUpsert(args: Record<string, unknown>, db: DatabaseClient) {
   const repoInfo = getRepoInfo(repoPath);
 
   // Generate embedding for memory content and store to FAISS
-  let embeddingId: string | null = null;
+
   let embedding: number[] | null = null;
 
   try {
@@ -43,11 +43,11 @@ async function memoryUpsert(args: Record<string, unknown>, db: DatabaseClient) {
     if (embeddings.length > 0) {
       embedding = embeddings[0];
       // Store embedding in database
-      const embeddingIdNum = db.insertEmbedding({
+      db.insertEmbedding({
         repo_id: repoInfo.repo_id,
         embedding: JSON.stringify(embeddings[0]),
       });
-      embeddingId = embeddingIdNum.toString();
+      // embeddingId = embeddingIdNum.toString();
     }
   } catch (error) {
     // Indexer service not available - continue without embedding

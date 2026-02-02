@@ -6,7 +6,7 @@
  */
 
 import { DatabaseClient } from '../storage/db.js';
-import { getFileHash } from '../repo.js';
+
 
 export interface CachedLSPResponse {
   response: unknown;
@@ -112,10 +112,10 @@ export class LSPCache {
   /**
    * Invalidate cache for a file
    */
-  invalidateFile(repoId: string, filePath: string): void {
+  invalidateFile(_repoId: string, filePath: string): void {
     // Remove from memory cache
     const keysToDelete: string[] = [];
-    for (const [key, _] of this.memoryCache) {
+    for (const [key] of this.memoryCache) {
       if (key.includes(filePath)) {
         keysToDelete.push(key);
       }

@@ -32,16 +32,12 @@ RUN npm run build
 # Remove dev dependencies after build
 RUN npm prune --production
 
-# Create data directory
+# Create data directory and set permissions for node user
 RUN mkdir -p /data && \
+    chown -R node:node /app /data && \
     chmod 777 /data
 
-# Create non-root user
-RUN addgroup -g 1000 mcp && \
-    adduser -D -u 1000 -G mcp mcp && \
-    chown -R mcp:mcp /app /data
-
-USER mcp
+USER node
 
 # Set environment
 ENV NODE_ENV=production

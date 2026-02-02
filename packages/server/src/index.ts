@@ -463,27 +463,27 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
     // Route to appropriate handler
     if (name.startsWith('memory.')) {
-      result = await handleMemoryTools(name, args, db);
+      result = await handleMemoryTools(name, args || {}, db);
     } else if (name.startsWith('context.')) {
-      result = await handleContextTools(name, args, db);
+      result = await handleContextTools(name, args || {}, db);
     } else if (name.startsWith('symbol.')) {
-      result = await handleSymbolTools(name, args, db);
+      result = await handleSymbolTools(name, args || {}, db);
     } else if (name.startsWith('lsp.')) {
-      result = await handleLSPTools(name, args, db);
+      result = await handleLSPTools(name, args || {}, db);
     } else if (name.startsWith('diagnostics.')) {
       // Handle diagnostics tools
       switch (name) {
         case 'diagnostics.health':
-          result = await diagnosticsHealth(args, db);
+          result = await diagnosticsHealth(args || {}, db);
           break;
         case 'diagnostics.metrics':
-          result = await diagnosticsMetrics(args, db);
+          result = await diagnosticsMetrics(args || {}, db);
           break;
         case 'diagnostics.logs':
-          result = await diagnosticsLogs(args, db);
+          result = await diagnosticsLogs(args || {}, db);
           break;
         case 'diagnostics.repo_stats':
-          result = await diagnosticsRepoStats(args, db);
+          result = await diagnosticsRepoStats(args as any || {}, db);
           break;
         default:
           throw new Error(`Unknown diagnostics tool: ${name}`);

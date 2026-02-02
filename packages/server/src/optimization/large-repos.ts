@@ -143,7 +143,9 @@ export class LRUCache<K, V> {
     // Evict oldest if at max size
     if (this.cache.size >= this.maxSize) {
       const firstKey = this.cache.keys().next().value;
-      this.cache.delete(firstKey);
+      if (firstKey !== undefined) {
+        this.cache.delete(firstKey);
+      }
     }
 
     this.cache.set(key, { value, timestamp: Date.now() });
@@ -357,7 +359,7 @@ export class BatchOperator {
  * Throttle expensive operations
  */
 export class RateLimiter {
-  private queue: Array<() => Promise<any>> = [];
+
   private running = 0;
   private maxConcurrent: number;
 

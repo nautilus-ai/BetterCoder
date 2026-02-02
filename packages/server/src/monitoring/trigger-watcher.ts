@@ -67,7 +67,7 @@ export class TriggerWatcher {
       this.watching = true;
       logger.info('Trigger watcher started successfully');
     } catch (error) {
-      logger.error('Failed to start trigger watcher', { error });
+      logger.error('Failed to start trigger watcher', error as Error);
     }
   }
 
@@ -99,7 +99,7 @@ export class TriggerWatcher {
         }
       }
     } catch (error) {
-      logger.error('Error processing existing triggers', { error });
+      logger.error('Error processing existing triggers', error as Error);
     }
   }
 
@@ -193,18 +193,14 @@ export class TriggerWatcher {
           }
         })
         .catch((error) => {
-          logger.error('Incremental indexing failed', {
+          logger.error('Incremental indexing failed', error as Error, {
             repo_id: repo.repo_id,
-            error: error.message,
           });
 
           // Keep trigger file for retry
         });
     } catch (error) {
-      logger.error('Error processing trigger file', {
-        trigger_path: triggerPath,
-        error: error instanceof Error ? error.message : String(error),
-      });
+      logger.error('Error processing trigger file', error as Error);
     }
   }
 

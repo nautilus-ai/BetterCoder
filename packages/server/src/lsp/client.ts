@@ -197,7 +197,7 @@ export abstract class LSPClient extends EventEmitter {
 
       // Handle specific notifications
       if (msg.method === 'textDocument/publishDiagnostics') {
-        this.emit('diagnostics', msg.params);
+        this.emit('diagnostics', (msg as any).params);
       }
     }
   }

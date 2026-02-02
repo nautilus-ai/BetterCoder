@@ -94,7 +94,7 @@ export class IndexerClient {
   async healthCheck(): Promise<boolean> {
     try {
       const response = await this.fetch('/health');
-      return response.status === 'healthy';
+      return (response as any).status === 'healthy';
     } catch {
       return false;
     }

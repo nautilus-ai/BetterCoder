@@ -4,7 +4,6 @@
 
 import { spawn } from 'child_process';
 import { LSPClient } from './client.js';
-import { existsSync } from 'fs';
 import { which } from '../utils.js';
 
 export class PythonLSPClient extends LSPClient {

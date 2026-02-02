@@ -252,12 +252,12 @@ async function lspHover(args: Record<string, unknown>, db: DatabaseClient) {
   }
 }
 
-async function lspDiagnostics(args: Record<string, unknown>, db: DatabaseClient) {
+async function lspDiagnostics(args: Record<string, unknown>, _db: DatabaseClient) {
   const repoPath = args.repo_path as string;
   const filePath = args.file_path as string;
 
   const repoInfo = getRepoInfo(repoPath);
-  const fullPath = join(repoPath, filePath);
+
 
   try {
     // Detect language
@@ -283,7 +283,7 @@ async function lspDiagnostics(args: Record<string, unknown>, db: DatabaseClient)
 
     // Get LSP server
     const manager = getLSPManager();
-    const server = await manager.getServer(language, repoPath);
+    await manager.getServer(language, repoPath);
 
     // Diagnostics are pushed by the server, not pulled
     // For now, return a message indicating this

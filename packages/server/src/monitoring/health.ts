@@ -13,7 +13,7 @@ import { DatabaseClient } from '../storage/db.js';
 import { IndexerClient } from '../indexer-client.js';
 import { LSPManager } from '../lsp/manager.js';
 import { getLogger } from './logger.js';
-import { existsSync, statfsSync } from 'fs';
+import { existsSync } from 'fs';
 
 const logger = getLogger();
 
@@ -162,16 +162,15 @@ export class HealthChecker {
         return component;
       }
 
-      const status = this.lspManager.getServerStatus();
-      const servers = Object.entries(status);
+      const servers = this.lspManager.getStatus();
 
-      const runningCount = servers.filter(([_, s]) => s === 'running').length;
-      const errorCount = servers.filter(([_, s]) => s === 'error').length;
+      const runningCount = servers.filter(s => s.isRunning).length;
+      const errorCount = servers.filter(s => !!s.lastError).length;
 
       component.details = {
         total: servers.length,
         running: runningCount,
-        stopped: servers.filter(([_, s]) => s === 'stopped').length,
+        stopped: servers.length - runningCount,
         error: errorCount,
       };
 
@@ -412,4 +411,4 @@ export function setHealthChecker(checker: HealthChecker): void {
   defaultHealthChecker = checker;
 }
 
-export { HealthChecker };
+

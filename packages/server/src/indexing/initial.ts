@@ -408,8 +408,9 @@ export class InitialIndexer {
         this.db.upsertGraphMetric({
           repo_id: repoId,
           commit_hash: commitHash,
-          file_id: parseInt(fileId),
-          metric_name: 'centrality',
+          entity_type: 'file',
+          entity_id: fileId,
+          metric_type: 'centrality',
           metric_value: centrality as number,
         });
       }
