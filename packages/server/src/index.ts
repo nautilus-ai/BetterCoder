@@ -32,6 +32,7 @@ import { getPerformanceMonitor } from './monitoring/metrics.js';
 import { getHealthChecker } from './monitoring/health.js';
 import { getIndexerClient } from './indexer-client.js';
 import { startTriggerWatcher } from './monitoring/trigger-watcher.js';
+import { getLSPManager } from './lsp/manager.js';
 
 // Prompts
 import { listPrompts, renderPrompt } from './prompts.js';
@@ -41,11 +42,11 @@ const SERVER_NAME = 'bettercoder';
 const SERVER_VERSION = '0.2.0';
 
 // Database path
-const DATA_DIR = join(homedir(), '.bettercoder');
+const DATA_DIR = process.env.MCP_DATA_DIR || join(homedir(), '.bettercoder');
 if (!existsSync(DATA_DIR)) {
   mkdirSync(DATA_DIR, { recursive: true });
 }
-const DB_PATH = join(DATA_DIR, 'bettercoder.db');
+const DB_PATH = process.env.MCP_DB_PATH || join(DATA_DIR, 'bettercoder.db');
 
 // Initialize database
 const db = new DatabaseClient(DB_PATH);
@@ -55,10 +56,11 @@ db.initialize();
 const logger = getLogger();
 const performanceMonitor = getPerformanceMonitor();
 const healthChecker = getHealthChecker();
-const indexerClient = getIndexerClient();
+const indexerClient = getIndexerClient(process.env.MCP_INDEXER_URL);
 
-// Set up health checker components
-healthChecker.setComponents(db, indexerClient, undefined); // LSP manager will be set later
+// Initialize LSP manager and set up health checker components
+const lspManager = getLSPManager();
+healthChecker.setComponents(db, indexerClient, lspManager);
 
 // Start trigger watcher for git hook integration
 const triggerWatcher = startTriggerWatcher(db, indexerClient);
@@ -398,6 +400,7 @@ const server = new Server(
   {
     capabilities: {
       tools: {},
+      prompts: {},
     },
   }
 );
@@ -572,6 +575,10 @@ async function main() {
   healthChecker.startPeriodicChecks(5 * 60 * 1000);
 
   logger.info('MCP Code Intelligence Server running', {
+    transport: 'stdio',
+    indexer_url: process.env.MCP_INDEXER_URL || 'http://127.0.0.1:8765',
+    data_dir: DATA_DIR,
+    db_path: DB_PATH,
     tools: tools.map((t) => t.name),
   });
 

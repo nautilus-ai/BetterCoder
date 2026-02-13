@@ -34,7 +34,7 @@ class EmbeddingModel:
         self.batch_size = batch_size
 
         logger.info(f"Loading embedding model: {model_name}")
-        self.model = SentenceTransformer(model_name, device=device)
+        self.model = SentenceTransformer(model_name, device=device, trust_remote_code=True)
         self.dimension = self.model.get_sentence_embedding_dimension()
 
         logger.info(f"Model loaded. Dimension: {self.dimension}, Device: {self.model.device}")

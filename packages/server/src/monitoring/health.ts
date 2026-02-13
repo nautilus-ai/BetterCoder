@@ -14,6 +14,8 @@ import { IndexerClient } from '../indexer-client.js';
 import { LSPManager } from '../lsp/manager.js';
 import { getLogger } from './logger.js';
 import { existsSync } from 'fs';
+import { homedir } from 'os';
+import { join } from 'path';
 
 const logger = getLogger();
 
@@ -208,11 +210,18 @@ export class HealthChecker {
       const memoryUsage = process.memoryUsage();
       const heapUsedMB = memoryUsage.heapUsed / 1024 / 1024;
       const heapTotalMB = memoryUsage.heapTotal / 1024 / 1024;
-      const usagePercent = (heapUsedMB / heapTotalMB) * 100;
+      const rssMB = memoryUsage.rss / 1024 / 1024;
+      // Use a fixed memory limit (default 512MB) instead of heapTotal,
+      // since heapTotal is just the currently allocated heap and will
+      // always be close to heapUsed (typically ~95%), giving false alarms.
+      const memoryLimitMB = parseInt(process.env.NODE_MEMORY_LIMIT_MB || '512', 10);
+      const usagePercent = (rssMB / memoryLimitMB) * 100;
 
       component.details = {
+        rss_mb: Math.round(rssMB),
         heap_used_mb: Math.round(heapUsedMB),
         heap_total_mb: Math.round(heapTotalMB),
+        memory_limit_mb: memoryLimitMB,
         usage_percent: Math.round(usagePercent),
       };
 
@@ -247,8 +256,7 @@ export class HealthChecker {
     };
 
     try {
-      const homeDir = process.env.HOME || process.env.USERPROFILE || '/';
-      const dataDir = `${homeDir}/.mcp-code-intelligence`;
+      const dataDir = process.env.MCP_DATA_DIR || join(homedir(), '.bettercoder');
 
       if (existsSync(dataDir)) {
         // Get disk stats (this is platform-specific)
@@ -321,8 +329,18 @@ export class HealthChecker {
       summary: healthyCounts,
     };
 
-    logger.info('Health check completed', {
-      status: overallStatus,
+    for (const c of components) {
+      const line = `  [${c.status.toUpperCase()}] ${c.name}: ${c.message}`;
+      if (c.status === HealthStatus.UNHEALTHY) {
+        logger.error(line, undefined, c.details || {});
+      } else if (c.status === HealthStatus.DEGRADED) {
+        logger.warn(line, c.details || {});
+      } else {
+        logger.info(line, c.details || {});
+      }
+    }
+
+    logger.info(`Health check: ${overallStatus}`, {
       healthy: healthyCounts.healthy,
       degraded: healthyCounts.degraded,
       unhealthy: healthyCounts.unhealthy,

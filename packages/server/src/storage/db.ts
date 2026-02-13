@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -120,7 +120,23 @@ export class DatabaseClient {
    * Initialize database with schema
    */
   initialize(): void {
-    const schemaPath = join(__dirname, '../../../schema/database.sql');
+    const schemaCandidates = [
+      process.env.MCP_SCHEMA_PATH,
+      join(__dirname, '../../../schema/database.sql'),
+      join(process.cwd(), 'schema', 'database.sql'),
+      '/schema/database.sql',
+    ].filter((candidate): candidate is string => Boolean(candidate));
+
+    const schemaPath = schemaCandidates.find((candidate) =>
+      existsSync(candidate)
+    );
+
+    if (!schemaPath) {
+      throw new Error(
+        `Schema file not found. Tried: ${schemaCandidates.join(', ')}`
+      );
+    }
+
     const schema = readFileSync(schemaPath, 'utf-8');
     this.db.exec(schema);
   }

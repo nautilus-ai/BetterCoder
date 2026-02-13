@@ -4,14 +4,21 @@ services:
     build:
       context: ./packages/indexer
       dockerfile: Dockerfile
-    container_name: mcp-indexer
+    container_name: bettercoder-indexer
     ports:
       - "8765:8765"
     volumes:
       # Mount local code for development
-      - ./packages/indexer/src:/app/src:ro
       # Persistent model cache
       - indexer-models:/root/.cache/huggingface
+    # GPU Support (requires NVIDIA Container Toolkit)
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
     environment:
       - PYTHONUNBUFFERED=1
       - LOG_LEVEL=info
@@ -22,21 +29,21 @@ services:
       retries: 3
       start_period: 40s
     networks:
-      - mcp-network
+      - bettercoder-network
     restart: unless-stopped
 
   # MCP Server
   server:
     build:
-      context: ./packages/server
-      dockerfile: Dockerfile
-    container_name: mcp-server
+      context: .
+      dockerfile: packages/server/Dockerfile
+    container_name: bettercoder-server
     depends_on:
       indexer:
         condition: service_healthy
     volumes:
       # Persistent database and data
-      - mcp-data:/data
+      - bettercoder-data:/data
       # Mount source for development (optional)
       - ./packages/server/src:/app/src:ro
     environment:
@@ -45,21 +52,23 @@ services:
       - MCP_DB_PATH=/data/code-intelligence.db
       - MCP_INDEXER_URL=http://indexer:8765
       - LOG_LEVEL=info
-      - MCP_LSP_JAVA_ENABLED=false
-      - MCP_LSP_PYTHON_ENABLED=false
+      - MCP_LSP_JAVA_ENABLED=true
+      - MCP_LSP_PYTHON_ENABLED=true
+      - JDT_LS_PATH=/opt/jdt-ls
+      - JAVA_HOME=/usr/lib/jvm/java-17-openjdk
     stdin_open: true
     tty: true
     networks:
-      - mcp-network
+      - bettercoder-network
     restart: unless-stopped
 
 volumes:
   # Persistent storage
-  mcp-data:
+  bettercoder-data:
     driver: local
   indexer-models:
     driver: local
 
 networks:
-  mcp-network:
+  bettercoder-network:
     driver: bridge

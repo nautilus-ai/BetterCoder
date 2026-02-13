@@ -59,17 +59,17 @@ install_docker() {
         exit 1
     fi
 
-    if ! check_command docker-compose && ! docker compose version &> /dev/null; then
+    if ! check_command docker compose && ! docker compose version &> /dev/null; then
         error "Docker Compose is not installed."
         echo "Visit: https://docs.docker.com/compose/install/"
         exit 1
     fi
 
     info "Building Docker images..."
-    docker-compose build
+    docker compose build
 
     info "Starting services..."
-    docker-compose up -d
+    docker compose up -d
 
     echo ""
     success "Docker installation complete!"
@@ -78,9 +78,9 @@ install_docker() {
     echo "  - Indexer Service: http://localhost:8765"
     echo "  - MCP Server: stdio"
     echo ""
-    info "Check status: docker-compose ps"
-    info "View logs: docker-compose logs -f"
-    info "Stop: docker-compose down"
+    info "Check status: docker compose ps"
+    info "View logs: docker compose logs -f"
+    info "Stop: docker compose down"
     echo ""
 }
 

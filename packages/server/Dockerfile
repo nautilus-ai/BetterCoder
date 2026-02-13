@@ -10,21 +10,36 @@ RUN apk add --no-cache \
     python3 \
     make \
     g++ \
-    sqlite
+    sqlite \
+    curl \
+    openjdk17-jre-headless
+
+# Install Eclipse JDT Language Server
+RUN mkdir -p /opt/jdt-ls && \
+    curl -fSL "https://download.eclipse.org/jdtls/milestones/1.40.0/jdt-language-server-1.40.0-202409261450.tar.gz" \
+      -o /tmp/jdt-ls.tar.gz && \
+    tar -xzf /tmp/jdt-ls.tar.gz -C /opt/jdt-ls && \
+    rm /tmp/jdt-ls.tar.gz
+
+# Install Pyright language server globally
+RUN npm install -g pyright
 
 # Set working directory
 WORKDIR /app
 
 # Copy package files first for better layer caching
-COPY package*.json ./
-COPY tsconfig.json ./
+COPY packages/server/package*.json ./
+COPY packages/server/tsconfig.json ./
 
 # Install dependencies (including dev deps for build)
 RUN npm ci && \
     npm cache clean --force
 
 # Copy source code
-COPY src/ ./src/
+COPY packages/server/src/ ./src/
+
+# Copy schema
+COPY schema/ ./schema/
 
 # Build TypeScript
 RUN npm run build

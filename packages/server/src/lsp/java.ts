@@ -18,14 +18,16 @@ export class JavaLSPClient extends LSPClient {
     // Default JDT LS installation paths
     // Users should install JDT LS separately
     const possiblePaths = [
+      process.env.JDT_LS_PATH,
       join(homedir(), '.local/share/eclipse.jdt.ls'),
-      join(homedir(), '.mcp-code-intelligence/jdt-ls'),
+      join(homedir(), '.bettercoder/jdt-ls'),
       '/opt/jdt-ls',
       '/usr/local/share/jdt-ls',
-    ];
+    ].filter(Boolean) as string[];
 
     this.jdtLsPath = possiblePaths.find((p) => existsSync(p)) || possiblePaths[0];
-    this.workspaceDir = join(homedir(), '.mcp-code-intelligence/jdt-workspace', this.getWorkspaceName());
+    const dataDir = process.env.MCP_DATA_DIR || join(homedir(), '.bettercoder');
+    this.workspaceDir = join(dataDir, 'jdt-workspace', this.getWorkspaceName());
   }
 
   /**

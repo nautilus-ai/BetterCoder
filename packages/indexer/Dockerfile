@@ -1,8 +1,8 @@
 # Python Indexer Service Dockerfile
-FROM python:3.11-slim-bookworm
+FROM pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime
 
 LABEL maintainer="MCP Code Intelligence"
-LABEL description="Python indexer service for code parsing, embeddings, and vector search"
+LABEL description="Python indexer service with GPU support"
 
 # Install system dependencies with retry logic
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -19,17 +19,16 @@ WORKDIR /app
 COPY requirements.txt .
 
 # Install Python dependencies
+# Note: torch is already in the base image, but we install other deps
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
 
-# Download embedding model during build (optional - speeds up first run)
-RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')" || true
+# Download embedding model during build
+# Use the correct model name corresponding to src/embeddings/model.py
+RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('jinaai/jina-embeddings-v2-base-code', trust_remote_code=True)" || true
 
 # Copy application code
 COPY src/ ./src/
-
-# Note: Tree-sitter parsers installed via pip (requirements.txt)
-# No need to build from vendor directory
 
 # Create non-root user
 RUN useradd -m -u 1000 indexer && \
@@ -40,9 +39,9 @@ USER indexer
 # Expose port
 EXPOSE 8765
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
+# Health check (increased start period for model loading)
+HEALTHCHECK --interval=30s --timeout=30s --start-period=120s --retries=5 \
     CMD curl -f http://localhost:8765/health || exit 1
 
 # Run the service
-CMD ["python", "src/main.py"]
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8765"]
